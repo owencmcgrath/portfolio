@@ -1,0 +1,368 @@
+const nav = document.getElementById("pill-nav");
+const pillBg = nav.querySelector(".pill-bg");
+const aboutView = document.getElementById("about-view");
+const writingView = document.getElementById("writing-view");
+const writingContent = document.getElementById("writing-content");
+const monthNav = document.getElementById("month-nav");
+const monthNavList = document.getElementById("month-nav-list");
+const previewOverlay = document.getElementById("preview-overlay");
+const previewBody = document.getElementById("preview-body");
+const previewRed = document.getElementById("preview-red");
+const previewYellow = document.getElementById("preview-yellow");
+const previewGreen = document.getElementById("preview-green");
+
+let months = [];
+
+function monthLabelFromFolder(folderName) {
+  const [year, month] = folderName.split("-");
+  const date = new Date(Number(year), Number(month) - 1, 1);
+  return date.toLocaleString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function stripLeadingComment(text) {
+  const match = text.match(/^\s*<!--[\s\S]*?-->\s*\n([\s\S]*)$/);
+  return match ? match[1].trim() : text.trim();
+}
+
+function sortEntries(entries) {
+  const parseDate = (d) => {
+    const [mm, dd, yyyy] = d.split("-").map(Number);
+    return new Date(yyyy, mm - 1, dd);
+  };
+  return entries.slice().sort((a, b) => {
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    if (a.order != null && b.order != null) {
+      return a.order - b.order;
+    }
+    if (a.order != null) return -1;
+    if (b.order != null) return 1;
+    return parseDate(b.date) - parseDate(a.date);
+  });
+}
+
+function loadWritings() {
+  const monthsData = writingsManifest.map(({ folder, posts }) => {
+    const entries = posts
+      .filter((post) => !post.draft)
+      .map((post) => ({
+        title: post.title,
+        date: post.date,
+        excerpt: post.excerpt,
+        pinned: !!post.pinned,
+        order: post.order,
+        folder,
+        filename: post.file,
+      }));
+
+    return {
+      label: monthLabelFromFolder(folder),
+      entries: sortEntries(entries),
+    };
+  });
+
+  monthsData.sort((a, b) => {
+    const parse = (label) => new Date(label.replace(",", ""));
+    return parse(b.label) - parse(a.label);
+  });
+
+  return monthsData;
+}
+
+async function fetchPostBody(entry) {
+  const res = await fetch(`writings/${entry.folder}/${entry.filename}`);
+  if (!res.ok) {
+    return "<p>Couldn't load this post.</p>";
+  }
+  const text = await res.text();
+  return stripLeadingComment(text);
+}
+
+let monthIndex = 0;
+const sidebarMonthCount = 6;
+
+function buildMonthNav() {
+  const items = months
+    .slice(0, sidebarMonthCount)
+    .map((month, i) => {
+      const active = i === monthIndex ? "active" : "";
+      return `<li><a href="#" data-month-index="${i}" class="${active}">${month.label}</a></li>`;
+    })
+    .join("");
+  monthNavList.innerHTML = items;
+}
+
+function updateMonthNavActive() {
+  monthNavList.querySelectorAll("a").forEach((link) => {
+    const idx = parseInt(link.dataset.monthIndex, 10);
+    link.classList.toggle("active", idx === monthIndex);
+  });
+}
+
+monthNav.addEventListener("click", (e) => {
+  e.preventDefault();
+  const link = e.target.closest("a");
+  if (!link) return;
+  const targetIndex = parseInt(link.dataset.monthIndex, 10);
+  if (targetIndex === monthIndex || transitioning) return;
+  const direction = targetIndex > monthIndex ? "down" : "up";
+  transitionToMonth(targetIndex, direction);
+});
+
+let currentPreviewEntries = [];
+let previewOpen = false;
+
+function runScriptsIn(container) {
+  container.querySelectorAll("script").forEach((oldScript) => {
+    const newScript = document.createElement("script");
+    for (const attr of oldScript.attributes) {
+      newScript.setAttribute(attr.name, attr.value);
+    }
+    newScript.textContent = oldScript.textContent;
+    oldScript.replaceWith(newScript);
+  });
+}
+
+async function openPreview(entry) {
+  previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
+  previewGreen.dataset.href = `post.html?folder=${entry.folder}&file=${entry.filename}`;
+  previewOverlay.classList.add("open");
+  previewOpen = true;
+
+  const html = await fetchPostBody(entry);
+  if (!previewOpen) return;
+
+  previewBody.innerHTML = `<h1>${entry.title}</h1>${html}`;
+  runScriptsIn(previewBody);
+}
+
+function closePreview() {
+  previewOverlay.classList.remove("open");
+  previewOpen = false;
+}
+
+previewRed.addEventListener("click", closePreview);
+previewYellow.addEventListener("click", closePreview);
+previewGreen.addEventListener("click", () => {
+  const href = previewGreen.dataset.href;
+  if (href) window.location.href = href;
+});
+previewOverlay.addEventListener("click", (e) => {
+  if (e.target === previewOverlay) closePreview();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && previewOpen) closePreview();
+});
+
+writingContent.addEventListener("click", (e) => {
+  const link = e.target.closest(".post-link");
+  if (!link) return;
+  e.preventDefault();
+  const idx = parseInt(link.dataset.entryIndex, 10);
+  const entry = months[monthIndex].entries[idx];
+  if (entry) openPreview(entry);
+});
+
+function buildMonthHtml() {
+  const month = months[monthIndex];
+  const itemsHtml = month.entries
+    .map(
+      (entry, i) => `
+                    <li>
+                        <a href="#" class="post-link" data-entry-index="${i}">${entry.title}</a>
+                        <span class="date">${entry.date}</span>
+                        <p class="excerpt">${entry.excerpt}</p>
+                    </li>`,
+    )
+    .join("");
+
+  return `
+                    <h1>${month.label}</h1>
+                    <ul>${itemsHtml}</ul>
+                `;
+}
+
+function renderMonth() {
+  writingContent.innerHTML = buildMonthHtml();
+
+  writingView.classList.remove("view-fade");
+  void writingView.offsetWidth;
+  writingView.classList.add("view-fade");
+
+  if (!monthNavList.children.length) {
+    buildMonthNav();
+  } else {
+    updateMonthNavActive();
+  }
+}
+
+let transitioning = false;
+function transitionToMonth(newIndex, direction) {
+  if (transitioning || newIndex === monthIndex) return;
+  transitioning = true;
+
+  const outClass = direction === "down" ? "slide-out-up" : "slide-out-down";
+  const inClass = direction === "down" ? "slide-in-up" : "slide-in-down";
+
+  writingContent.classList.remove("slide-in-up", "slide-in-down");
+  writingContent.classList.add(outClass);
+
+  writingContent.addEventListener(
+    "animationend",
+    function onOut() {
+      writingContent.removeEventListener("animationend", onOut);
+      monthIndex = newIndex;
+      writingContent.innerHTML = buildMonthHtml();
+      writingContent.classList.remove(outClass);
+      writingContent.classList.add(inClass);
+      updateMonthNavActive();
+
+      writingContent.addEventListener(
+        "animationend",
+        function onIn() {
+          writingContent.removeEventListener("animationend", onIn);
+          writingContent.classList.remove(inClass);
+          transitioning = false;
+        },
+        { once: true },
+      );
+    },
+    { once: true },
+  );
+}
+
+let scrollLocked = false;
+function goToMonth(direction) {
+  if (writingView.hidden || scrollLocked || transitioning) return;
+
+  if (direction === "down" && monthIndex < months.length - 1) {
+    transitionToMonth(monthIndex + 1, "down");
+    scrollLocked = true;
+    setTimeout(() => (scrollLocked = false), 700);
+  } else if (direction === "up" && monthIndex > 0) {
+    transitionToMonth(monthIndex - 1, "up");
+    scrollLocked = true;
+    setTimeout(() => (scrollLocked = false), 700);
+  }
+}
+
+function handleWheel(e) {
+  if (e.deltaY > 20) goToMonth("down");
+  else if (e.deltaY < -20) goToMonth("up");
+}
+
+window.addEventListener("wheel", handleWheel, { passive: true });
+
+let touchStartY = null;
+window.addEventListener(
+  "touchstart",
+  (e) => {
+    touchStartY = e.touches[0].clientY;
+  },
+  { passive: true },
+);
+window.addEventListener(
+  "touchmove",
+  (e) => {
+    e.preventDefault();
+  },
+  { passive: false },
+);
+window.addEventListener(
+  "touchend",
+  (e) => {
+    if (touchStartY === null) return;
+    const touchEndY = e.changedTouches[0].clientY;
+    const deltaY = touchStartY - touchEndY;
+    touchStartY = null;
+
+    if (deltaY > 40) goToMonth("down");
+    else if (deltaY < -40) goToMonth("up");
+  },
+  { passive: true },
+);
+
+function movePill(link) {
+  pillBg.style.width = link.offsetWidth + "px";
+  pillBg.style.transform = "translateX(" + (link.offsetLeft - 6) + "px)";
+}
+
+function showView(item) {
+  const target = item === "writing" ? writingView : aboutView;
+  const other = item === "writing" ? aboutView : writingView;
+
+  other.hidden = true;
+  target.hidden = false;
+
+  if (item === "writing") {
+    monthNav.hidden = false;
+    if (months.length) {
+      renderMonth();
+    } else {
+      writingContent.innerHTML = '<p class="scroll-hint">Loading writing…</p>';
+    }
+  } else {
+    monthNav.hidden = true;
+    target.classList.remove("view-fade");
+    void target.offsetWidth;
+    target.classList.add("view-fade");
+  }
+}
+
+nav.addEventListener("click", (e) => {
+  const link = e.target.closest("a");
+  if (!link) return;
+  nav.querySelectorAll("a").forEach((a) => a.classList.remove("active"));
+  link.classList.add("active");
+  movePill(link);
+  showView(link.dataset.item);
+});
+
+months = loadWritings();
+
+const openPostParam = new URLSearchParams(window.location.search).get(
+  "openPost",
+);
+
+if (openPostParam) {
+  history.replaceState(null, "", window.location.pathname);
+}
+
+if (openPostParam) {
+  const [targetFolder, targetFile] = openPostParam.split(":");
+  const targetMonthIdx = months.findIndex((m) =>
+    m.entries.some(
+      (e) => e.folder === targetFolder && e.filename === targetFile,
+    ),
+  );
+
+  if (targetMonthIdx !== -1) {
+    monthIndex = targetMonthIdx;
+    nav
+      .querySelectorAll("a")
+      .forEach((a) =>
+        a.classList.toggle("active", a.dataset.item === "writing"),
+      );
+    aboutView.hidden = true;
+    writingView.hidden = false;
+    monthNav.hidden = false;
+    renderMonth();
+
+    const targetEntry = months[targetMonthIdx].entries.find(
+      (e) => e.folder === targetFolder && e.filename === targetFile,
+    );
+    if (targetEntry) openPreview(targetEntry);
+  }
+} else if (!writingView.hidden) {
+  renderMonth();
+}
+
+window.addEventListener("load", () => {
+  pillBg.style.transition = "none";
+  movePill(nav.querySelector("a.active"));
+  requestAnimationFrame(() => {
+    pillBg.style.transition = "";
+  });
+});
