@@ -141,6 +141,8 @@ async function openPreview(entry) {
 function closePreview() {
   previewOverlay.classList.remove("open");
   previewOpen = false;
+  window.scrollTo(0, 1);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
 }
 
 previewRed.addEventListener("click", closePreview);

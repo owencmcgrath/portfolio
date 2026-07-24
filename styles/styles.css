@@ -51,6 +51,12 @@ body {
     padding-top: 16px;
     opacity: 0;
     animation: fade-in-up 0.5s ease-out 50ms forwards;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+}
+
+body::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
 }
 
 @keyframes fade-in-up {
@@ -440,11 +446,16 @@ h1 {
     background: rgba(0, 0, 0, 0.35);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s ease;
+    visibility: hidden;
+    transition:
+        opacity 0.25s ease,
+        visibility 0s linear 0.25s;
 }
 .preview-overlay.open {
     opacity: 1;
     pointer-events: auto;
+    visibility: visible;
+    transition: opacity 0.25s ease;
 }
 .preview-card {
     width: 88vw;
@@ -527,7 +538,14 @@ h1 {
     color: var(--fg);
     font-size: 17px;
     line-height: 1.6;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
 }
+
+.preview-body::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
+}
+
 .preview-body h1,
 .preview-body h2,
 .preview-body h3 {
