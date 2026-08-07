@@ -1,9 +1,12 @@
 // post fields:
-//   file      (required) filename inside writings/<folder>/
+//   file      (required) filename inside content/<folder>/ (and, once built,
+//             writings/<folder>/)
 //   title     (required)
 //   date      (required) MM-DD-YYYY, used for sorting within a month
-//   excerpt   (required) shown in the list view
-//   draft     (optional) true = hidden from the site entirely
+//   excerpt   (required) shown in the list view and used as the meta
+//             description on the generated post page
+//   draft     (optional) true = hidden from the site entirely, skipped by
+//             build.js
 //   order     (optional) lower numbers sort first within their month,
 //             overriding the default newest-first date sort. Omit to just
 //             sort by date.
@@ -24,3 +27,10 @@ const writingsManifest = [
     ],
   },
 ];
+
+// Allow build.js (Node/CommonJS) to require() this same file that the
+// browser loads as a plain script. `module` is undefined in the browser,
+// so this line is a no-op there.
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = writingsManifest;
+}

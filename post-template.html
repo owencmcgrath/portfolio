@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="theme-color"
+            content="#fafafa"
+            media="(prefers-color-scheme: light)"
+        />
+        <meta
+            name="theme-color"
+            content="#171717"
+            media="(prefers-color-scheme: dark)"
+        />
+        <title>{{TITLE}} — Owen McGrath</title>
+        <meta name="description" content="{{DESCRIPTION}}" />
+        <link rel="canonical" href="{{URL}}" />
+
+        <meta property="og:type" content="article" />
+        <meta property="og:title" content="{{TITLE}}" />
+        <meta property="og:description" content="{{DESCRIPTION}}" />
+        <meta property="og:url" content="{{URL}}" />
+        <meta
+            property="og:image"
+            content="https://owencmcgrath.com/images/headshot.jpg"
+        />
+
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content="{{TITLE}}" />
+        <meta name="twitter:description" content="{{DESCRIPTION}}" />
+        <meta
+            name="twitter:image"
+            content="https://owencmcgrath.com/images/headshot.jpg"
+        />
+
+        <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v20" />
+        <link rel="stylesheet" href="../../styles/blogs.css" />
+    </head>
+    <body>
+        <a class="back-link" href="{{BACK_HREF}}">← Back</a>
+
+        <article class="post">
+            <span class="date">{{DATE}}</span>
+            <h1>{{TITLE}}</h1>
+            <div class="post-body">{{BODY}}</div>
+        </article>
+    </body>
+</html>

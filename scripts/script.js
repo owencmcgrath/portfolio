@@ -72,7 +72,7 @@ function loadWritings() {
 }
 
 async function fetchPostBody(entry) {
-  const res = await fetch(`writings/${entry.folder}/${entry.filename}`);
+  const res = await fetch(`content/${entry.folder}/${entry.filename}`);
   if (!res.ok) {
     return "<p>Couldn't load this post.</p>";
   }
@@ -127,7 +127,7 @@ function runScriptsIn(container) {
 
 async function openPreview(entry) {
   previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
-  previewGreen.dataset.href = `post.html?folder=${entry.folder}&file=${entry.filename}`;
+  previewGreen.dataset.href = `writings/${entry.folder}/${entry.filename}`;
   previewOverlay.classList.add("open");
   previewOpen = true;
 
@@ -161,6 +161,7 @@ document.addEventListener("keydown", (e) => {
 writingContent.addEventListener("click", (e) => {
   const link = e.target.closest(".post-link");
   if (!link) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
   e.preventDefault();
   const idx = parseInt(link.dataset.entryIndex, 10);
   const entry = months[monthIndex].entries[idx];
@@ -173,7 +174,7 @@ function buildMonthHtml() {
     .map(
       (entry, i) => `
                     <li>
-                        <a href="#" class="post-link" data-entry-index="${i}">${entry.title}</a>
+                        <a href="writings/${entry.folder}/${entry.filename}" class="post-link" data-entry-index="${i}">${entry.title}</a>
                         <span class="date">${entry.date}</span>
                         <p class="excerpt">${entry.excerpt}</p>
                     </li>`,
@@ -256,11 +257,11 @@ function handleWheel(e) {
 }
 
 window.addEventListener("wheel", handleWheel, { passive: true });
-
 let touchStartY = null;
 window.addEventListener(
   "touchstart",
   (e) => {
+    if (previewOpen) return;
     touchStartY = e.touches[0].clientY;
   },
   { passive: true },
@@ -268,6 +269,7 @@ window.addEventListener(
 window.addEventListener(
   "touchmove",
   (e) => {
+    if (previewOpen) return; // let preview-body scroll natively
     e.preventDefault();
   },
   { passive: false },
@@ -275,7 +277,7 @@ window.addEventListener(
 window.addEventListener(
   "touchend",
   (e) => {
-    if (touchStartY === null) return;
+    if (previewOpen || touchStartY === null) return;
     const touchEndY = e.changedTouches[0].clientY;
     const deltaY = touchStartY - touchEndY;
     touchStartY = null;
