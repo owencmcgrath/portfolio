@@ -22,7 +22,7 @@ const writingsManifest = [
         title: "LLMs as Grocery Stores",
         date: "07-20-2026",
         excerpt:
-          "What the fastest growing grocery store in America can teach us about structuring LLMs.",
+          "ALDI's tiny-store focus made it America's fastest growing grocer. What focus-on-less teaches us about structuring LLMs and the future of smaller models.",
       },
     ],
   },

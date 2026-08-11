@@ -2,7 +2,7 @@
     --bg: #fafafa;
     --fg: #2e2e2e;
     --heading: #111111;
-    --muted: #888888;
+    --muted: #6a6a6a;
     --surface-1: #f0f0f0;
     --surface-2: #ffffff;
     --border: rgba(0, 0, 0, 0.08);
@@ -219,7 +219,7 @@ main {
     font-size: 21px;
     line-height: 34px;
     color: var(--muted);
-    text-wrap: pretty;
+    text-wrap: balance;
 }
 
 h1 {

@@ -1,0 +1,11 @@
+# Security headers for static hosting providers that read _headers
+# (Netlify, Cloudflare Pages). For other hosts, translate to the equivalent
+# nginx/apache/Caddy config.
+
+/*
+    Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+    Cross-Origin-Opener-Policy: same-origin
+    X-Frame-Options: DENY
+    X-Content-Type-Options: nosniff
+    Referrer-Policy: strict-origin-when-cross-origin
+    Permissions-Policy: camera=(), microphone=(), geolocation=()

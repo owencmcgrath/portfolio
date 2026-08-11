@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,27 +15,31 @@
         />
         <title>{{TITLE}} — Owen McGrath</title>
         <meta name="description" content="{{DESCRIPTION}}" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cloud.umami.is; connect-src 'self' https://cloud.umami.is; frame-ancestors 'none'; form-action 'none'; base-uri 'self'"
+        />
         <link rel="canonical" href="{{URL}}" />
 
         <meta property="og:type" content="article" />
+        <meta property="og:site_name" content="Owen McGrath" />
         <meta property="og:title" content="{{TITLE}}" />
         <meta property="og:description" content="{{DESCRIPTION}}" />
         <meta property="og:url" content="{{URL}}" />
-        <meta
-            property="og:image"
-            content="https://owencmcgrath.com/images/headshot.jpg"
-        />
+        <meta property="og:image" content="{{OG_IMAGE}}" />
+        <meta property="og:image:alt" content="{{OG_IMAGE_ALT}}" />
 
-        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="{{TITLE}}" />
         <meta name="twitter:description" content="{{DESCRIPTION}}" />
-        <meta
-            name="twitter:image"
-            content="https://owencmcgrath.com/images/headshot.jpg"
-        />
+        <meta name="twitter:image" content="{{OG_IMAGE}}" />
+        <meta name="twitter:image:alt" content="{{OG_IMAGE_ALT}}" />
 
-        <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v20" />
+        <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
         <link rel="stylesheet" href="../../styles/blogs.css" />
+        <script type="application/ld+json">
+            {{JSON_LD}}
+        </script>
     </head>
     <body>
         <a class="back-link" href="{{BACK_HREF}}">← Back</a>
@@ -45,5 +49,11 @@
             <h1>{{TITLE}}</h1>
             <div class="post-body">{{BODY}}</div>
         </article>
+
+        <script
+            defer
+            src="https://cloud.umami.is/script.js"
+            data-website-id="2396d032-7533-4ee3-9760-4251349604f5"
+        ></script>
     </body>
 </html>

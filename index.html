@@ -3,7 +3,7 @@ This portfolio is heavily inspired by Charlie Deets, a lead designer at The Brow
 and someone whose work I deeply admire. Please check out his work at https://charliedeets.com.
 -->
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,37 +17,80 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             content="#171717"
             media="(prefers-color-scheme: dark)"
         />
-        <title>Owen McGrath</title>
+        <title>
+            Owen McGrath — Technical Program Manager at FNBO | Portfolio
+        </title>
         <meta
             name="description"
-            content="Owen McGrath, Technical Program Manager at FNBO."
+            content="I am a Technical Program Manager at FNBO on the Reporting & Automation team, focused on clear business-technical communication."
         />
-        <link rel="canonical" href="https://owencmcgrath.com/index.html" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cloud.umami.is; connect-src 'self' https://cloud.umami.is; frame-ancestors 'none'; form-action 'none'; base-uri 'self'"
+        />
+        <link rel="canonical" href="https://owencmcgrath.com/" />
 
         <meta property="og:type" content="website" />
-        <meta property="og:title" content="Owen McGrath" />
+        <meta property="og:site_name" content="Owen McGrath" />
+        <meta
+            property="og:title"
+            content="Owen McGrath — Technical Program Manager at FNBO | Portfolio"
+        />
         <meta
             property="og:description"
-            content="Owen McGrath, Technical Program Manager at FNBO."
+            content="I am a Technical Program Manager at FNBO on the Reporting &amp; Automation team, focused on clear business-technical communication."
         />
-        <meta property="og:url" content="https://owencmcgrath.com/index.html" />
+        <meta property="og:url" content="https://owencmcgrath.com/" />
         <meta
             property="og:image"
-            content="https://owencmcgrath.com/images/headshot.jpg"
+            content="https://owencmcgrath.com/images/headshot-og.jpg"
         />
+        <meta property="og:image:alt" content="Portrait of Owen McGrath" />
 
-        <meta name="twitter:card" content="summary" />
-        <meta name="twitter:title" content="Owen McGrath" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta
+            name="twitter:title"
+            content="Owen McGrath — Technical Program Manager at FNBO | Portfolio"
+        />
         <meta
             name="twitter:description"
-            content="Owen McGrath, Technical Program Manager at FNBO."
+            content="I am a Technical Program Manager at FNBO on the Reporting &amp; Automation team, focused on clear business-technical communication."
         />
         <meta
             name="twitter:image"
             content="https://owencmcgrath.com/images/headshot.jpg"
         />
-        <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1" />
+        <meta name="twitter:image:alt" content="Portrait of Owen McGrath" />
+        <link rel="icon" type="image/svg+xml" href="favicon.svg" />
         <link rel="stylesheet" href="styles/styles.css" />
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@id": "https://owencmcgrath.com/#person",
+                "@type": "Person",
+                "name": "Owen McGrath",
+                "jobTitle": "Technical Program Manager",
+                "worksFor": {
+                    "@type": "Organization",
+                    "name": "First National Bank of Omaha",
+                    "url": "https://www.fnbo.com"
+                },
+                "url": "https://owencmcgrath.com/",
+                "image": "https://owencmcgrath.com/images/headshot.jpg",
+                "description": "I am a Technical Program Manager at FNBO on the Reporting &amp; Automation team, focused on clear business-technical communication.",
+                "knowsAbout": [
+                    "Program Management",
+                    "Technical Program Management",
+                    "Financial Services",
+                    "Reporting and Automation",
+                    "Business-Technical Communication",
+                    "Large Language Models",
+                    "Economics",
+                    "Cognition and Focus"
+                ],
+                "sameAs": ["https://www.linkedin.com/in/owencmcgrath"]
+            }
+        </script>
     </head>
     <body>
         <nav id="pill-nav">
@@ -123,7 +166,12 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
         </div>
 
-        <script src="scripts/writings-manifest.js?v=3"></script>
-        <script src="scripts/script.js?v=3"></script>
+        <script src="scripts/writings-manifest.js"></script>
+        <script src="scripts/script.js"></script>
+        <script
+            defer
+            src="https://cloud.umami.is/script.js"
+            data-website-id="2396d032-7533-4ee3-9760-4251349604f5"
+        ></script>
     </body>
 </html>
