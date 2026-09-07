@@ -1,2 +1,9 @@
 .DS_Store
 .agents/
+sitemap.xml
+writings/
+images/*-*.webp
+images/*-*.avif
+content/**/*-*.webp
+content/**/*-*.avif
+node_modules/
