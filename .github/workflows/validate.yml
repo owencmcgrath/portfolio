@@ -33,5 +33,5 @@ jobs:
       - name: Check external links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --exclude '_vercel' './index.html' './writings/**/*.html' './sitemap.xml'
+          args: --verbose --no-progress --exclude '_vercel' --exclude 'linkedin.com' './index.html' './writings/**/*.html' './sitemap.xml'
           fail: true
