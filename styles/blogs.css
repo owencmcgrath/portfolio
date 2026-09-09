@@ -1,27 +1,4 @@
-:root {
-    --bg: #fafafa;
-    --fg: #2e2e2e;
-    --heading: #111111;
-    --muted: #888888;
-    --surface-1: #f0f0f0;
-    --surface-2: #ffffff;
-    --border: rgba(0, 0, 0, 0.08);
-    --border-strong: rgba(0, 0, 0, 0.15);
-    color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #171717;
-        --fg: #a1a1a1;
-        --heading: #dfdfdf;
-        --muted: #888888;
-        --surface-1: #1a1a1a;
-        --surface-2: #000000;
-        --border: rgba(255, 255, 255, 0.1);
-        --border-strong: rgba(255, 255, 255, 0.2);
-        color-scheme: dark;
-    }
-}
+@import "tokens.css";
 
 html {
     scroll-behavior: smooth;

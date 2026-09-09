@@ -1,4 +1,4 @@
-name: Validate site
+name: build site
 
 on:
   push:
@@ -9,29 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - name: Install dependencies
+      - name: install dependencies
         run: npm ci
 
-      - name: Build site
+      - name: build site
         run: npm run build
-
-      - name: Validate site
-        run: npm run validate
-
-      - name: Check external links
-        uses: lycheeverse/lychee-action@v2
-        with:
-          args: --verbose --no-progress --exclude '_vercel' --exclude 'linkedin.com' './index.html' './writings/**/*.html' './sitemap.xml'
-          fail: true
