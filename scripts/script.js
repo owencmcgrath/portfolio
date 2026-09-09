@@ -58,15 +58,13 @@ function loadWritings() {
       }));
 
     return {
+      folder,
       label: monthLabelFromFolder(folder),
       entries: sortEntries(entries),
     };
   });
 
-  monthsData.sort((a, b) => {
-    const parse = (label) => new Date(label.replace(",", ""));
-    return parse(b.label) - parse(a.label);
-  });
+  monthsData.sort((a, b) => b.folder.localeCompare(a.folder));
 
   return monthsData;
 }

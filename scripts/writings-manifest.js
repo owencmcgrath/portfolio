@@ -26,6 +26,18 @@ const writingsManifest = [
       },
     ],
   },
+  {
+    folder: "2026-09",
+    posts: [
+      {
+        file: "doing-hard-things-is-simple-unfortunately.html",
+        title: "Doing Hard Things is Simple, Unfortunately",
+        date: "09-07-2026",
+        excerpt:
+          "Excessive planning isn't a symptom of a good project, it's a sign of avoiding real work.",
+      },
+    ],
+  },
 ];
 
 // Allow build.js (Node/CommonJS) to require() this same file that the
