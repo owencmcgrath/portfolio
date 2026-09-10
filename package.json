@@ -1,6 +1,9 @@
 {
   "private": true,
   "scripts": {
-    "build": "node build.js"
+    "build": "node scripts/build-images.js && node build.js"
+  },
+  "dependencies": {
+    "sharp": "^0.35.4"
   }
 }
