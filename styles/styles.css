@@ -198,6 +198,9 @@ main {
     border-radius: 24px;
     object-fit: cover;
     object-position: top;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
 }
 
 .profile-text {
