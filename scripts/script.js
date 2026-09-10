@@ -322,6 +322,109 @@ nav.addEventListener("click", (e) => {
   showView(link.dataset.item);
 });
 
+// --- pill drag (iOS-style) ---
+const RUBBER = 0.15;
+const DRAG_THRESHOLD = 8;
+const MAX_OVERSHOOT = 10;
+let dragState = null;
+let suppressClick = false;
+
+function pillBaseX() {
+  const active = nav.querySelector("a.active");
+  return active ? active.offsetLeft - 6 : 0;
+}
+
+nav.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  suppressClick = false;
+  dragState = {
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    baseX: pillBaseX(),
+    x: null,
+    dragging: false,
+  };
+});
+
+nav.addEventListener("pointermove", (e) => {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  const dx = e.clientX - dragState.startX;
+  if (!dragState.dragging) {
+    if (Math.abs(dx) < DRAG_THRESHOLD) return;
+    dragState.dragging = true;
+    nav.classList.add("dragging");
+    pillBg.style.transition = "none";
+    try {
+      nav.setPointerCapture(e.pointerId);
+    } catch {}
+  }
+  const links = nav.querySelectorAll("a");
+  const min = links[0].offsetLeft - 6;
+  const max = links[links.length - 1].offsetLeft - 6;
+  const raw = dragState.baseX + dx;
+  let x;
+  if (raw < min) {
+    x = Math.max(min - (min - raw) * RUBBER, min - MAX_OVERSHOOT);
+  } else if (raw > max) {
+    x = Math.min(max + (raw - max) * RUBBER, max + MAX_OVERSHOOT);
+  } else {
+    x = raw;
+  }
+  dragState.x = x;
+  pillBg.style.transform = "translateX(" + x + "px)";
+});
+
+function endDrag(e, cancel) {
+  if (!dragState || (e && e.pointerId !== dragState.pointerId)) return;
+  const wasDragging = dragState.dragging;
+  const x = dragState.x;
+  dragState = null;
+  if (!wasDragging) return;
+  suppressClick = true;
+  nav.classList.remove("dragging");
+  pillBg.style.transition = "";
+
+  const active = nav.querySelector("a.active");
+  if (cancel) {
+    movePill(active);
+    return;
+  }
+
+  const pillCenter = x + pillBg.offsetWidth / 2;
+  let best = null;
+  let bestDist = Infinity;
+  nav.querySelectorAll("a").forEach((a) => {
+    const dist = Math.abs(a.offsetLeft + a.offsetWidth / 2 - pillCenter);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = a;
+    }
+  });
+
+  if (best && best !== active) {
+    active.classList.remove("active");
+    best.classList.add("active");
+    movePill(best);
+    showView(best.dataset.item);
+  } else {
+    movePill(active);
+  }
+}
+
+nav.addEventListener("pointerup", (e) => endDrag(e, false));
+nav.addEventListener("pointercancel", (e) => endDrag(e, true));
+
+nav.addEventListener(
+  "click",
+  (e) => {
+    if (!suppressClick) return;
+    e.preventDefault();
+    e.stopPropagation();
+    suppressClick = false;
+  },
+  true,
+);
+
 months = loadWritings();
 
 const openPostParam = new URLSearchParams(window.location.search).get(
