@@ -313,13 +313,17 @@ function showView(item) {
   }
 }
 
-nav.addEventListener("click", (e) => {
-  const link = e.target.closest("a");
-  if (!link) return;
+function activatePill(link) {
   nav.querySelectorAll("a").forEach((a) => a.classList.remove("active"));
   link.classList.add("active");
   movePill(link);
   showView(link.dataset.item);
+}
+
+nav.addEventListener("click", (e) => {
+  const link = e.target.closest("a");
+  if (!link) return;
+  activatePill(link);
 });
 
 // --- pill drag (iOS-style) ---
@@ -423,6 +427,84 @@ nav.addEventListener(
     suppressClick = false;
   },
   true,
+);
+
+// --- two-finger horizontal swipe (pill nav) ---
+let touchTwoStart = null;
+let touchTwoLast = null;
+let lastSwipeWheel = 0;
+
+function switchPill(dir) {
+  const links = Array.from(nav.querySelectorAll("a"));
+  const idx = links.findIndex((a) => a.classList.contains("active"));
+  const target = idx + dir;
+  if (idx === -1 || target < 0 || target >= links.length) return;
+  activatePill(links[target]);
+}
+
+function twoTouchMidpoint(touches) {
+  return {
+    x: (touches[0].clientX + touches[1].clientX) / 2,
+    y: (touches[0].clientY + touches[1].clientY) / 2,
+  };
+}
+
+window.addEventListener(
+  "touchstart",
+  (e) => {
+    if (previewOpen) return;
+    if (e.touches.length === 2) {
+      touchTwoStart = twoTouchMidpoint(e.touches);
+      touchTwoLast = touchTwoStart;
+      touchStartY = null; // suppress single-finger month swipe
+    }
+  },
+  { passive: true },
+);
+
+window.addEventListener(
+  "touchmove",
+  (e) => {
+    if (!touchTwoStart || e.touches.length !== 2) return;
+    touchTwoLast = twoTouchMidpoint(e.touches);
+  },
+  { passive: true },
+);
+
+window.addEventListener(
+  "touchend",
+  (e) => {
+    if (previewOpen) {
+      touchTwoStart = null;
+      touchTwoLast = null;
+      return;
+    }
+    if (!touchTwoStart || e.touches.length >= 2) return;
+    const dx = touchTwoLast.x - touchTwoStart.x;
+    const dy = touchTwoLast.y - touchTwoStart.y;
+    touchTwoStart = null;
+    touchTwoLast = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
+      switchPill(dx < 0 ? 1 : -1);
+    }
+  },
+  { passive: true },
+);
+
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (previewOpen) return;
+    const absX = Math.abs(e.deltaX);
+    const absY = Math.abs(e.deltaY);
+    if (absX > 30 && absX > absY) {
+      const now = Date.now();
+      if (now - lastSwipeWheel < 500) return;
+      lastSwipeWheel = now;
+      switchPill(e.deltaX > 0 ? 1 : -1);
+    }
+  },
+  { passive: true },
 );
 
 months = loadWritings();
