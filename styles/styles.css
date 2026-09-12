@@ -236,9 +236,14 @@ h1 {
 .profile-text a,
 .profile-links a {
     position: relative;
-    color: var(--heading);
     text-decoration: none;
     font-weight: 400;
+}
+.profile-text a {
+    color: var(--muted);
+}
+.profile-links a {
+    color: var(--heading);
 }
 .profile-text a::after,
 .profile-links a::after {
