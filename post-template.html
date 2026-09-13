@@ -50,6 +50,20 @@
             <div class="post-body">{{BODY}}</div>
         </article>
 
+        {{AUDIO_PLAYER}}
+
+        <script src="../../scripts/karaoke.js"></script>
+        <script>
+            document.addEventListener("DOMContentLoaded", () => {
+                const postContainer = document.querySelector(".post");
+                const audioEl = document.querySelector(".audio-player audio");
+                if (audioEl) {
+                    initKaraoke(postContainer, "{{FOLDER}}", "{{FILE}}", audioEl, updateAudioPlayerProgress, "../..");
+                    wireAudioPlayerButton(audioEl);
+                }
+            });
+        </script>
+
         <script
             defer
             src="https://cloud.umami.is/script.js"

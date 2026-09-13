@@ -124,6 +124,7 @@ function runScriptsIn(container) {
 }
 
 async function openPreview(entry) {
+  removePreviewAudioPlayer();
   previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
   previewGreen.dataset.href = `writings/${entry.folder}/${entry.filename}`;
   previewOverlay.classList.add("open");
@@ -134,9 +135,52 @@ async function openPreview(entry) {
 
   previewBody.innerHTML = `<h1>${entry.title}</h1>${html}`;
   runScriptsIn(previewBody);
+
+  const audioEl = await setupPreviewAudioPlayer(entry);
+  initKaraoke(previewBody, entry.folder, entry.filename, audioEl, updateAudioPlayerProgress, ".");
+}
+
+// The preview overlay renders raw content fragments that never pass
+// through build.js, so no .audio-player markup exists there. If a voiceover
+// mp3 exists for this post, build the player client-side and relocate it
+// into .preview-card (absolutely positioned there; leaving it inside the
+// scrolling .preview-body would let it scroll away and get clipped).
+// Returns the player's <audio> element, or null if there is no voiceover.
+async function setupPreviewAudioPlayer(entry) {
+  const base = entry.filename.replace(/\.[^.]+$/, "");
+  let res;
+  try {
+    res = await fetch(`content/${entry.folder}/${base}.mp3`, { method: "HEAD" });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+
+  previewBody.insertAdjacentHTML("beforeend", buildAudioPlayerMarkup("", `content/${entry.folder}/${base}.mp3`));
+
+  const player = previewBody.querySelector(".audio-player");
+  const audioEl = player.querySelector("audio");
+  wireAudioPlayerButton(audioEl);
+
+  const card = player.closest(".preview-card");
+  if (card) card.appendChild(player);
+  return audioEl;
+}
+
+// Pause and discard any preview-injected player (it lives in .preview-card,
+// outside previewBody, so innerHTML resets alone won't remove it).
+function removePreviewAudioPlayer() {
+  const card = previewBody.closest(".preview-card");
+  if (!card) return;
+  const player = card.querySelector(".preview-card > .audio-player");
+  if (!player) return;
+  const audio = player.querySelector("audio");
+  if (audio) audio.pause();
+  player.remove();
 }
 
 function closePreview() {
+  removePreviewAudioPlayer();
   previewOverlay.classList.remove("open");
   previewOpen = false;
   window.scrollTo(0, 1);
@@ -250,6 +294,7 @@ function goToMonth(direction) {
 }
 
 function handleWheel(e) {
+  if (previewOpen) return;
   if (e.deltaY > 20) goToMonth("down");
   else if (e.deltaY < -20) goToMonth("up");
 }

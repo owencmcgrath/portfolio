@@ -8,6 +8,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { execSync } = require("child_process");
 
 const ROOT = __dirname;
 const DOMAIN = "https://owencmcgrath.com";
@@ -58,6 +59,31 @@ function findOgImage(folder, file) {
     }
   }
   return null;
+}
+
+function findAudio(folder, file) {
+  const candidate = path.join(ROOT, "content", folder, `${fileBase(file)}.mp3`);
+  if (fs.existsSync(candidate)) {
+    return {
+      path: candidate,
+      url: `content/${folder}/${fileBase(file)}.mp3`,
+    };
+  }
+  return null;
+}
+
+function getAudioDuration(filePath) {
+  try {
+    const output = execSync(
+      `ffprobe -v error -show_entries format=duration -of csv=p=0 "${filePath}"`,
+    );
+    const seconds = parseFloat(output.toString().trim());
+    if (!Number.isFinite(seconds)) return null;
+    return Math.max(1, Math.ceil(seconds / 60)); // whole minutes, rounded up, min 1
+  } catch (err) {
+    console.warn(`  ffprobe unavailable or failed for ${filePath}: ${err.message}`);
+    return null; // fail gracefully — client-side loadedmetadata is the fallback
+  }
 }
 
 function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage }) {
@@ -122,6 +148,28 @@ for (const month of writingsManifest) {
       console.log(`  og image: ${path.relative(ROOT, og.path)}`);
     }
 
+    const audio = findAudio(folder, post.file);
+    let audioPlayerHtml = "";
+    if (audio) {
+      const durationMinutes = getAudioDuration(audio.path);
+      const durationLabel = durationMinutes ? `${durationMinutes} min` : "";
+      audioPlayerHtml = `
+        <div class="audio-player" data-duration-min="${durationLabel}">
+            <button type="button" class="audio-player-btn" aria-label="Play voiceover">
+                <span class="audio-player-progress"></span>
+                <span class="audio-player-icon"
+                    ><svg class="icon-play" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 1.2 L10.5 6 L2.5 10.8 Z" /></svg
+                    ><svg class="icon-pause" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="1.2" width="3" height="9.6" /><rect x="7" y="1.2" width="3" height="9.6" /></svg
+                ></span>
+                <span class="audio-player-text"><span class="audio-player-min">${escapeAttr(durationLabel)}</span><span class="audio-player-left">left</span></span>
+            </button>
+            <audio preload="metadata">
+                <source src="../../${audio.url}">
+            </audio>
+        </div>`;
+      console.log(`  audio: ${path.relative(ROOT, audio.path)} (${durationLabel || "duration unknown, using client fallback"})`);
+    }
+
     const jsonLd = buildPostJsonLd({
       title: post.title,
       description: post.excerpt || "A post by Owen McGrath.",
@@ -148,7 +196,13 @@ for (const month of writingsManifest) {
       .split("{{JSON_LD}}")
       .join(jsonLd)
       .split("{{BODY}}")
-      .join(bodyHtml);
+      .join(bodyHtml)
+      .split("{{AUDIO_PLAYER}}")
+      .join(audioPlayerHtml)
+      .split("{{FOLDER}}")
+      .join(folder)
+      .split("{{FILE}}")
+      .join(post.file);
 
     const outDir = path.join(ROOT, "writings", folder);
     fs.mkdirSync(outDir, { recursive: true });
