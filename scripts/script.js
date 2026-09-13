@@ -255,11 +255,17 @@ function handleWheel(e) {
 }
 
 window.addEventListener("wheel", handleWheel, { passive: true });
+let touchStartX = null;
 let touchStartY = null;
 window.addEventListener(
   "touchstart",
   (e) => {
-    if (previewOpen) return;
+    if (previewOpen || e.touches.length !== 1) {
+      touchStartX = null;
+      touchStartY = null;
+      return;
+    }
+    touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
   },
   { passive: true },
@@ -275,13 +281,21 @@ window.addEventListener(
 window.addEventListener(
   "touchend",
   (e) => {
-    if (previewOpen || touchStartY === null) return;
+    if (previewOpen || touchStartX === null) return;
+    const touchEndX = e.changedTouches[0].clientX;
     const touchEndY = e.changedTouches[0].clientY;
-    const deltaY = touchStartY - touchEndY;
+    const dx = touchStartX - touchEndX;
+    const dy = touchStartY - touchEndY;
+    touchStartX = null;
     touchStartY = null;
 
-    if (deltaY > 40) goToMonth("down");
-    else if (deltaY < -40) goToMonth("up");
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
+      switchPill(dx > 0 ? 1 : -1);
+    } else if (dy > 40) {
+      goToMonth("down");
+    } else if (dy < -40) {
+      goToMonth("up");
+    }
   },
   { passive: true },
 );
@@ -456,7 +470,8 @@ window.addEventListener(
     if (e.touches.length === 2) {
       touchTwoStart = twoTouchMidpoint(e.touches);
       touchTwoLast = touchTwoStart;
-      touchStartY = null; // suppress single-finger month swipe
+      touchStartX = null; // suppress single-finger swipe
+      touchStartY = null;
     }
   },
   { passive: true },
