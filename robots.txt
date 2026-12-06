@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://owencmcgrath.com/sitemap.xml
+Sitemap: https://www.owencmcgrath.com/sitemap.xml

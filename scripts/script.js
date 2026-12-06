@@ -69,13 +69,21 @@ function loadWritings() {
   return monthsData;
 }
 
-async function fetchPostBody(entry) {
-  const res = await fetch(`content/${entry.folder}/${entry.filename}`);
-  if (!res.ok) {
-    return "<p>Couldn't load this post.</p>";
+const postBodyCache = new Map();
+
+function fetchPostBody(entry) {
+  const url = `content/${entry.folder}/${entry.filename}`;
+  if (!postBodyCache.has(url)) {
+    const request = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Couldn't load post: ${res.status}`);
+      return stripLeadingComment(await res.text());
+    })();
+    postBodyCache.set(url, request);
+    // A failed prefetch or preview must be retryable.
+    request.catch(() => postBodyCache.delete(url));
   }
-  const text = await res.text();
-  return stripLeadingComment(text);
+  return postBodyCache.get(url);
 }
 
 let monthIndex = 0;
@@ -123,17 +131,26 @@ function runScriptsIn(container) {
   });
 }
 
+let previewRequestId = 0;
+
 async function openPreview(entry) {
+  const requestId = ++previewRequestId;
   previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
   previewGreen.dataset.href = `writings/${entry.folder}/${entry.filename}`;
   previewOverlay.classList.add("open");
   previewOpen = true;
 
-  const html = await fetchPostBody(entry);
-  if (!previewOpen) return;
+  try {
+    const html = await fetchPostBody(entry);
+    if (!previewOpen || requestId !== previewRequestId) return;
 
-  previewBody.innerHTML = `<h1>${entry.title}</h1>${html}`;
-  runScriptsIn(previewBody);
+    previewBody.innerHTML = `<h1>${entry.title}</h1>${html}`;
+    runScriptsIn(previewBody);
+  } catch {
+    if (!previewOpen || requestId !== previewRequestId) return;
+
+    previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;
+  }
 }
 
 function closePreview() {
@@ -156,13 +173,27 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && previewOpen) closePreview();
 });
 
+function entryForPostLink(link) {
+  const idx = parseInt(link.dataset.entryIndex, 10);
+  return months[monthIndex]?.entries[idx];
+}
+
+function prefetchPreview(e) {
+  const link = e.target.closest(".post-link");
+  if (!link || (e.relatedTarget && link.contains(e.relatedTarget))) return;
+  const entry = entryForPostLink(link);
+  if (entry) fetchPostBody(entry).catch(() => {});
+}
+
+writingContent.addEventListener("mouseover", prefetchPreview);
+writingContent.addEventListener("focusin", prefetchPreview);
+
 writingContent.addEventListener("click", (e) => {
   const link = e.target.closest(".post-link");
   if (!link) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
   e.preventDefault();
-  const idx = parseInt(link.dataset.entryIndex, 10);
-  const entry = months[monthIndex].entries[idx];
+  const entry = entryForPostLink(link);
   if (entry) openPreview(entry);
 });
 
@@ -236,7 +267,7 @@ function transitionToMonth(newIndex, direction) {
 
 let scrollLocked = false;
 function goToMonth(direction) {
-  if (writingView.hidden || scrollLocked || transitioning) return;
+  if (writingView.hidden || previewOpen || scrollLocked || transitioning) return;
 
   if (direction === "down" && monthIndex < months.length - 1) {
     transitionToMonth(monthIndex + 1, "down");
@@ -337,6 +368,7 @@ function activatePill(link) {
 nav.addEventListener("click", (e) => {
   const link = e.target.closest("a");
   if (!link) return;
+  e.preventDefault();
   activatePill(link);
 });
 
@@ -561,10 +593,9 @@ if (openPostParam) {
   renderMonth();
 }
 
-window.addEventListener("load", () => {
-  pillBg.style.transition = "none";
-  movePill(nav.querySelector("a.active"));
-  requestAnimationFrame(() => {
-    pillBg.style.transition = "";
-  });
+// The deferred script can position the pill without waiting for images.
+pillBg.style.transition = "none";
+movePill(nav.querySelector("a.active"));
+requestAnimationFrame(() => {
+  pillBg.style.transition = "";
 });

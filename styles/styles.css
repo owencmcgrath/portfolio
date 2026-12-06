@@ -1,5 +1,3 @@
-@import "tokens.css";
-
 * {
     box-sizing: border-box;
 }
@@ -26,8 +24,6 @@ body {
     text-rendering: optimizeLegibility;
     transition: background 0.15s ease;
     padding-top: 16px;
-    opacity: 0;
-    animation: fade-in-up 0.5s ease-out 50ms forwards;
     scrollbar-width: none; /* Firefox */
     -ms-overflow-style: none; /* IE/Edge */
 }
@@ -472,57 +468,70 @@ h1 {
     display: flex;
     justify-content: flex-start;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     padding: 14px 16px;
     border-bottom: 0.5px solid var(--border);
     flex-shrink: 0;
 }
 .stoplight {
+    appearance: none;
     position: relative;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    border: none;
+    flex: none;
+    width: 14px;
+    height: 14px;
     padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--stoplight-fill);
+    box-shadow: 0 0.5px 1.5px var(--stoplight-shadow);
     cursor: pointer;
-    transition: filter 0.15s ease;
 }
 .stoplight-red {
-    background: #ff5f57;
+    --stoplight-fill: linear-gradient(#fe6d64 25%, #fa776e 47%, #f68e86 78%);
+    --stoplight-rim: linear-gradient(#f8665d, #c30000 50%, #ed7e76);
+    --stoplight-shadow: rgba(207, 28, 17, 0.15);
+    --stoplight-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m4.4 4.4 5.2 5.2m0-5.2L4.4 9.6' fill='none' stroke='%23a90000' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .stoplight-yellow {
-    background: #febc2e;
+    --stoplight-fill: linear-gradient(#fbba28, #fdc530 48%, #ffd444 78%);
+    --stoplight-rim: linear-gradient(#eead28, #9c2800 50%, #f3c236);
+    --stoplight-shadow: rgba(171, 85, 0, 0.15);
+    --stoplight-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7h6' fill='none' stroke='%23b54300' stroke-width='1.85' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .stoplight-green {
-    background: #28c840;
-}
-.stoplight:hover {
-    filter: brightness(0.9);
+    --stoplight-fill: linear-gradient(#5bce27, #70d141 37%, #9cde7a 78%);
+    --stoplight-rim: linear-gradient(#54c21d, #005400 50%, #80cb5e);
+    --stoplight-shadow: rgba(40, 137, 6, 0.15);
+    --stoplight-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4.5 4.5h3.3L4.5 7.8zM9.5 9.5H6.2l3.3-3.3z' fill='%23006500' stroke='%23006500' stroke-width='1.05' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .stoplight:active {
-    filter: brightness(0.8);
+    filter: brightness(0.85);
 }
-.stoplight::before {
+.stoplight::before,
+.stoplight::after {
     content: "";
     position: absolute;
     inset: 0;
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: 7px 7px;
+    pointer-events: none;
+}
+/* A subpixel rim avoids the heavy border from rounding a CSS border up. */
+.stoplight::before {
+    border-radius: inherit;
+    background: var(--stoplight-rim);
+    mask-image: radial-gradient(
+        closest-side,
+        transparent calc(100% - 0.75px),
+        #000 calc(100% - 0.2px)
+    );
+}
+.stoplight::after {
+    background: var(--stoplight-glyph) center / contain no-repeat;
     opacity: 0;
     transition: opacity 0.1s ease;
 }
-.preview-toolbar:hover .stoplight-red::before {
+.preview-toolbar:hover .stoplight::after,
+.preview-toolbar:focus-within .stoplight::after {
     opacity: 1;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 2.5l5 5M7.5 2.5l-5 5' stroke='rgba(0,0,0,0.6)' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.preview-toolbar:hover .stoplight-yellow::before {
-    opacity: 1;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5h8' stroke='rgba(0,0,0,0.6)' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.preview-toolbar:hover .stoplight-green::before {
-    opacity: 1;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 8L8 2M8 6V2H4' stroke='rgba(0,0,0,0.6)' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .preview-body {
     flex: 1;

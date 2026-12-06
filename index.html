@@ -26,7 +26,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             http-equiv="Content-Security-Policy"
             content="default-src 'self'; script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com https://vitals.vercel-insights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://va.vercel-scripts.com https://vitals.vercel-insights.com; frame-ancestors 'none'; form-action 'none'; base-uri 'self'"
         />
-        <link rel="canonical" href="https://owencmcgrath.com/" />
+        <link rel="canonical" href="https://www.owencmcgrath.com/" />
 
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Owen McGrath" />
@@ -38,10 +38,10 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             property="og:description"
             content="I am a Technical Program Manager at FNBO on the Reporting &amp; Automation team, focused on clear business-technical communication."
         />
-        <meta property="og:url" content="https://owencmcgrath.com/" />
+        <meta property="og:url" content="https://www.owencmcgrath.com/" />
         <meta
             property="og:image"
-            content="https://owencmcgrath.com/images/headshot-og.jpg"
+            content="https://www.owencmcgrath.com/images/headshot-og.jpg"
         />
         <meta property="og:image:alt" content="Portrait of Owen McGrath" />
 
@@ -56,15 +56,16 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         />
         <meta
             name="twitter:image"
-            content="https://owencmcgrath.com/images/headshot.jpg"
+            content="https://www.owencmcgrath.com/images/headshot.jpg"
         />
         <meta name="twitter:image:alt" content="Portrait of Owen McGrath" />
         <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+        <link rel="stylesheet" href="styles/tokens.css" />
         <link rel="stylesheet" href="styles/styles.css" />
         <script type="application/ld+json">
             {
                 "@context": "https://schema.org",
-                "@id": "https://owencmcgrath.com/#person",
+                "@id": "https://www.owencmcgrath.com/#person",
                 "@type": "Person",
                 "name": "Owen McGrath",
                 "jobTitle": "Technical Program Manager",
@@ -73,8 +74,8 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     "name": "First National Bank of Omaha",
                     "url": "https://www.fnbo.com"
                 },
-                "url": "https://owencmcgrath.com/",
-                "image": "https://owencmcgrath.com/images/headshot.jpg",
+                "url": "https://www.owencmcgrath.com/",
+                "image": "https://www.owencmcgrath.com/images/headshot.jpg",
                 "description": "I am a Technical Program Manager at FNBO on the Reporting &amp; Automation team, focused on clear business-technical communication.",
                 "knowsAbout": [
                     "Program Management",
@@ -93,14 +94,15 @@ and someone whose work I deeply admire. Please check out his work at https://cha
     <body>
         <nav id="pill-nav">
             <div class="pill-bg"></div>
-            <a class="active" data-item="about">About</a>
-            <a data-item="writing">Writing</a>
+            <a class="active" data-item="about" href="#about-view">About</a>
+            <a data-item="writing" href="#writing-view">Writing</a>
         </nav>
 
         <main>
-            <div class="profile view-fade" id="about-view">
+            <div class="profile" id="about-view">
                 <img
-                    src="images/headshot-1.avif"
+                    src="images/headshot-1-600w.avif"
+                    fetchpriority="high"
                     srcset="
                         images/headshot-1-300w.avif 300w,
                         images/headshot-1-600w.avif 600w,
@@ -210,8 +212,8 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
         </div>
 
-        <script src="scripts/writings-manifest.js"></script>
-        <script src="scripts/script.js"></script>
+        <script defer src="scripts/writings-manifest.js"></script>
+        <script defer src="scripts/script.js"></script>
         <script defer src="/_vercel/insights/script.js"></script>
         <script defer src="/_vercel/speed-insights/script.js"></script>
     </body>

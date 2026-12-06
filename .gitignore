@@ -7,3 +7,4 @@ images/*-*.avif
 content/**/*-*.webp
 content/**/*-*.avif
 node_modules/
+/dist/

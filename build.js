@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname;
-const DOMAIN = "https://owencmcgrath.com";
+const DOMAIN = "https://www.owencmcgrath.com";
 const PERSON_ID = `${DOMAIN}/#person`;
 const FALLBACK_OG_IMAGE = `${DOMAIN}/images/headshot-og.jpg`;
 const FALLBACK_OG_IMAGE_ALT = "Portrait of Owen McGrath";
