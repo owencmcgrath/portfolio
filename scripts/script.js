@@ -228,7 +228,7 @@ function showPreview(session) {
   session.body.style.scrollBehavior = "auto";
   session.body.scrollTop = session.scrollTop;
   session.body.style.scrollBehavior = "";
-  previewRed.focus({ preventScroll: true });
+  previewCard.focus({ preventScroll: true });
 }
 
 async function openPreview(entry, opener = document.activeElement) {

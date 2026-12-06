@@ -447,6 +447,7 @@ h1 {
     transition: background 0.25s ease;
 }
 .preview-card {
+    outline: none;
     width: 88vw;
     height: 88vh;
     max-width: 920px;
