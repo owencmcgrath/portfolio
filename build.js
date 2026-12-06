@@ -3,13 +3,15 @@
 // fragments in content/<folder>/<file>, using post-template.html and the
 // metadata in scripts/writings-manifest.js. Also regenerates sitemap.xml.
 //
-// Run this after adding or editing any post, before deploying:
-//   node build.js
+// Run `node build.js` to generate pages in the source tree for local preview.
+// Run `npm run build` to also generate responsive images and publish to dist/.
 
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname;
+const production = process.argv.includes("--production");
+const OUTPUT = production ? path.join(ROOT, "dist") : ROOT;
 const DOMAIN = "https://www.owencmcgrath.com";
 const PERSON_ID = `${DOMAIN}/#person`;
 const FALLBACK_OG_IMAGE = `${DOMAIN}/images/headshot-og.jpg`;
@@ -84,6 +86,37 @@ function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage })
   });
 }
 
+if (production) {
+  fs.rmSync(OUTPUT, { recursive: true, force: true });
+  fs.mkdirSync(OUTPUT, { recursive: true });
+
+  // Only copy files needed by the deployed site, not the source tree.
+  const publicPaths = [
+    "index.html",
+    "favicon.svg",
+    "robots.txt",
+    "owen-mcgrath-resume.pdf",
+    "images",
+    "styles",
+    "scripts/script.js",
+    "scripts/writings-manifest.js",
+    "content",
+  ];
+  const contentDir = path.join(ROOT, "content") + path.sep;
+  for (const publicPath of publicPaths) {
+    fs.cpSync(path.join(ROOT, publicPath), path.join(OUTPUT, publicPath), {
+      recursive: true,
+      filter: (src) => {
+        if (path.basename(src).startsWith(".")) return false;
+        // Published HTML fragments are copied below for the preview overlay.
+        const isFragment =
+          src.startsWith(contentDir) && path.extname(src).toLowerCase() === ".html";
+        return !isFragment;
+      },
+    });
+  }
+}
+
 let built = 0;
 const sitemapEntries = [
   {
@@ -150,9 +183,15 @@ for (const month of writingsManifest) {
       .split("{{BODY}}")
       .join(bodyHtml);
 
-    const outDir = path.join(ROOT, "writings", folder);
+    const outDir = path.join(OUTPUT, "writings", folder);
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, post.file), page);
+
+    if (production) {
+      const previewPath = path.join(OUTPUT, "content", folder, post.file);
+      fs.mkdirSync(path.dirname(previewPath), { recursive: true });
+      fs.copyFileSync(srcPath, previewPath);
+    }
     built++;
     console.log(`Built writings/${folder}/${post.file}`);
 
@@ -183,7 +222,7 @@ ${urls}
 `;
 }
 
-fs.writeFileSync(path.join(ROOT, "sitemap.xml"), buildSitemap(sitemapEntries));
+fs.writeFileSync(path.join(OUTPUT, "sitemap.xml"), buildSitemap(sitemapEntries));
 console.log(`Wrote sitemap.xml (${sitemapEntries.length} entries)`);
 
 console.log(`Done. ${built} page(s) built.`);
