@@ -12,6 +12,7 @@ const desktopPreview = window.matchMedia("(min-width: 881px)");
 const previewRed = document.getElementById("preview-red");
 const previewYellow = document.getElementById("preview-yellow");
 const previewGreen = document.getElementById("preview-green");
+const previewPath = document.getElementById("preview-path");
 
 let months = [];
 
@@ -220,7 +221,10 @@ function showPreview(session) {
     }
   });
   activePreview = session;
-  previewGreen.dataset.href = `writings/${session.entry.folder}/${session.entry.filename}`;
+  const path = `writings/${session.entry.folder}/${session.entry.filename}`;
+  previewGreen.dataset.href = path;
+  previewPath.textContent = path;
+  previewPath.title = path;
   previewOverlay.classList.remove("closing", "minimizing");
   previewOverlay.classList.add("open");
   previewOpen = true;
