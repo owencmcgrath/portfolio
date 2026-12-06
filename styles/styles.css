@@ -433,19 +433,18 @@ h1 {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.35);
-    opacity: 0;
+    background: rgba(0, 0, 0, 0);
     pointer-events: none;
     visibility: hidden;
     transition:
-        opacity 0.25s ease,
-        visibility 0s linear 0.25s;
+        background 0.25s ease,
+        visibility 0s linear 0.35s;
 }
 .preview-overlay.open {
-    opacity: 1;
+    background: rgba(0, 0, 0, 0.35);
     pointer-events: auto;
     visibility: visible;
-    transition: opacity 0.25s ease;
+    transition: background 0.25s ease;
 }
 .preview-card {
     width: 88vw;
@@ -463,6 +462,20 @@ h1 {
 }
 .preview-overlay.open .preview-card {
     transform: scale(1) translateY(0);
+}
+.preview-overlay.closing .preview-card {
+    transform: translateY(110vh);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 1, 1);
+}
+.preview-overlay.closing.minimizing .preview-card {
+    transform: translate(var(--minimize-x), var(--minimize-y))
+        scale(var(--minimize-scale-x), var(--minimize-scale-y));
+    border-radius: 50%;
+    opacity: 0;
+    transition:
+        transform 0.35s cubic-bezier(0.4, 0, 0.25, 1),
+        border-radius 0.35s ease-in,
+        opacity 0.22s ease-in 0.13s;
 }
 .preview-toolbar {
     display: flex;
@@ -529,9 +542,14 @@ h1 {
     opacity: 0;
     transition: opacity 0.1s ease;
 }
-.preview-toolbar:hover .stoplight::after,
-.preview-toolbar:focus-within .stoplight::after {
-    opacity: 1;
+@media (hover: hover) {
+    .preview-toolbar:has(.stoplight:hover) .stoplight::after {
+        opacity: 1;
+    }
+}
+.stoplight:focus-visible {
+    outline: 2px solid var(--muted);
+    outline-offset: 2px;
 }
 .preview-body {
     flex: 1;
@@ -592,6 +610,129 @@ h1 {
     margin-bottom: 10px;
 }
 
+/* Minimized previews remain available while browsing the site. */
+.preview-dock {
+    position: fixed;
+    --dock-edge-gap: 24px;
+    --dock-inline-padding: 12px;
+    --dock-bottom-padding: 20px;
+    --dock-inline-inset: calc(var(--dock-edge-gap) - var(--dock-inline-padding));
+    left: var(--dock-inline-inset);
+    bottom: calc(env(safe-area-inset-bottom) + var(--dock-edge-gap) - var(--dock-bottom-padding));
+    z-index: 9;
+    display: flex;
+    gap: 8px;
+    max-width: calc(100vw - 2 * var(--dock-inline-inset));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 16px var(--dock-inline-padding) var(--dock-bottom-padding);
+    scrollbar-width: thin;
+}
+.preview-tab {
+    display: flex;
+    align-items: center;
+    /* Include the tab width in the scrollable dock's intrinsic size. */
+    flex: none;
+    width: 240px;
+    min-width: 0;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+@media (prefers-color-scheme: dark) {
+    .preview-tab {
+        box-shadow:
+            0 8px 24px rgba(0, 0, 0, 0.35),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .preview-tab {
+        background: linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.8),
+            rgba(255, 255, 255, 0.55)
+        );
+        border-color: rgba(255, 255, 255, 0.8);
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        backdrop-filter: blur(18px) saturate(160%);
+    }
+    @media (prefers-color-scheme: dark) {
+        .preview-tab {
+            background: linear-gradient(
+                135deg,
+                rgba(65, 65, 65, 0.8),
+                rgba(28, 28, 28, 0.68)
+            );
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow:
+                0 8px 24px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+    }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .preview-tab {
+        background: var(--surface-2);
+        border-color: var(--border-strong);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+.preview-tab button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+}
+.preview-tab button:hover,
+.preview-tab button:focus-visible {
+    color: var(--heading);
+}
+.preview-tab button:focus-visible {
+    outline: 2px solid var(--muted);
+    outline-offset: -3px;
+    border-radius: 999px;
+}
+.preview-tab .preview-tab-restore {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 12px 4px 12px 18px;
+    color: var(--heading);
+    font-size: 13px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.preview-tab .preview-tab-close {
+    flex: none;
+    width: 36px;
+    height: 40px;
+    margin-right: 4px;
+    border-radius: 999px;
+    font-size: 20px;
+    line-height: 1;
+}
+.preview-tab .preview-tab-close:hover {
+    /* Keep the full click target, but highlight only the area around the icon. */
+    background: radial-gradient(circle, var(--border) 11.5px, transparent 12.5px);
+}
+
+@media screen and (max-width: 880px) {
+    /* Keep previously minimized tabs usable if the window is resized. */
+    .preview-dock {
+        bottom: calc(120px + env(safe-area-inset-bottom));
+    }
+}
+
 @media screen and (max-width: 720px) {
     .preview-card {
         width: 94vw;
@@ -602,7 +743,7 @@ h1 {
     }
 }
 
-/* --- right-side month nav, desktop only --- */
+/* --- month nav: right rail on desktop, bottom rail on mobile --- */
 .month-nav {
     position: fixed;
     right: 48px;
@@ -658,9 +799,61 @@ h1 {
     color: var(--heading);
 }
 
+.month-nav-label-short {
+    display: none;
+}
+
 @media screen and (max-width: 880px) {
+    #writing-view {
+        padding-bottom: calc(128px + env(safe-area-inset-bottom));
+    }
     .month-nav {
-        display: none !important;
+        inset: auto 0 0;
+        transform: none;
+        background: var(--bg);
+        padding: 0 12px calc(8px + env(safe-area-inset-bottom));
+    }
+    .month-nav ul {
+        flex-direction: row;
+        justify-content: center;
+        gap: 0;
+    }
+    .month-nav li {
+        flex: 0 0 44px;
+    }
+    .month-nav li a,
+    .month-nav li a.active {
+        font-size: 12px;
+    }
+    .month-nav li a {
+        display: grid;
+        grid-template-rows: 70px 32px;
+        justify-items: center;
+        gap: 6px;
+        padding-top: 6px;
+    }
+    .month-nav-label {
+        display: none;
+    }
+    .month-nav-label-short {
+        display: block;
+        align-self: end;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+    }
+    .month-nav li a::before {
+        grid-row: 2;
+        align-self: end;
+        width: 1px;
+        height: 16px;
+        transition:
+            height 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+            width 0.2s ease,
+            background 0.2s ease;
+    }
+    .month-nav li a.active::before {
+        width: 2px;
+        height: 32px;
     }
 }
 
@@ -684,5 +877,8 @@ h1 {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
+    }
+    .preview-overlay {
+        transition-delay: 0s !important;
     }
 }

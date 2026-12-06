@@ -6,18 +6,20 @@ const writingContent = document.getElementById("writing-content");
 const monthNav = document.getElementById("month-nav");
 const monthNavList = document.getElementById("month-nav-list");
 const previewOverlay = document.getElementById("preview-overlay");
-const previewBody = document.getElementById("preview-body");
+const previewCard = previewOverlay.querySelector(".preview-card");
+const previewDock = document.getElementById("preview-dock");
+const desktopPreview = window.matchMedia("(min-width: 881px)");
 const previewRed = document.getElementById("preview-red");
 const previewYellow = document.getElementById("preview-yellow");
 const previewGreen = document.getElementById("preview-green");
 
 let months = [];
 
-function monthLabelFromFolder(folderName) {
+function monthLabelFromFolder(folderName, monthStyle = "long") {
   const [year, month] = folderName.split("-");
   const date = new Date(Number(year), Number(month) - 1, 1);
   return date.toLocaleString("en-US", {
-    month: "long",
+    month: monthStyle,
     year: "numeric",
   });
 }
@@ -93,17 +95,23 @@ function buildMonthNav() {
   const items = months
     .slice(0, sidebarMonthCount)
     .map((month, i) => {
-      const active = i === monthIndex ? "active" : "";
-      return `<li><a href="#" data-month-index="${i}" class="${active}">${month.label}</a></li>`;
+      const shortLabel = monthLabelFromFolder(month.folder, "short");
+      return `<li><a href="#" data-month-index="${i}">
+        <span class="month-nav-label">${month.label}</span>
+        <span class="month-nav-label-short">${shortLabel}</span>
+      </a></li>`;
     })
     .join("");
   monthNavList.innerHTML = items;
+  updateMonthNavActive();
 }
 
 function updateMonthNavActive() {
   monthNavList.querySelectorAll("a").forEach((link) => {
-    const idx = parseInt(link.dataset.monthIndex, 10);
-    link.classList.toggle("active", idx === monthIndex);
+    const isActive = Number(link.dataset.monthIndex) === monthIndex;
+    link.classList.toggle("active", isActive);
+    if (isActive) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
   });
 }
 
@@ -117,8 +125,51 @@ monthNav.addEventListener("click", (e) => {
   transitionToMonth(targetIndex, direction);
 });
 
-let currentPreviewEntries = [];
+const previewSessions = new Map();
+let activePreview = null;
 let previewOpen = false;
+let previewRestoreAnimations = [];
+const previewStorageKey = "portfolio-preview-tabs";
+
+function savePreviewTabs() {
+  try {
+    const sessionsByTab = new Map([...previewSessions.values()]
+      .filter(({ tab }) => tab)
+      .map((session) => [session.tab, session]));
+    const sessions = [...previewDock.children].map((tab) => sessionsByTab.get(tab));
+    sessionStorage.setItem(previewStorageKey, JSON.stringify(
+      sessions.map(({ key, scrollTop }) => ({ key, scrollTop }))
+    ));
+  } catch {
+    // Previews still work when browser storage is unavailable.
+  }
+}
+
+function restorePreviewTabs() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(previewStorageKey));
+    if (!Array.isArray(saved)) return;
+    const entries = new Map(months.flatMap(({ entries }) => entries)
+      .map((entry) => [`${entry.folder}/${entry.filename}`, entry]));
+    for (const item of saved) {
+      const entry = entries.get(item?.key);
+      if (!entry || previewSessions.has(item.key)) continue;
+      const scrollTop = Number.isFinite(item.scrollTop) && item.scrollTop >= 0
+        ? item.scrollTop
+        : 0;
+      const session = { key: item.key, entry, scrollTop };
+      previewSessions.set(session.key, session);
+      addPreviewTab(session);
+    }
+  } catch {
+    // Ignore unavailable storage or malformed data.
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  if (activePreview) activePreview.scrollTop = activePreview.body.scrollTop;
+  savePreviewTabs();
+});
 
 function runScriptsIn(container) {
   container.querySelectorAll("script").forEach((oldScript) => {
@@ -131,43 +182,218 @@ function runScriptsIn(container) {
   });
 }
 
-let previewRequestId = 0;
+function removePreviewTab(session) {
+  session.tab?.remove();
+  session.tab = null;
+  previewDock.hidden = !previewDock.children.length;
+}
 
-async function openPreview(entry) {
-  const requestId = ++previewRequestId;
-  previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
-  previewGreen.dataset.href = `writings/${entry.folder}/${entry.filename}`;
+function discardPreview(session) {
+  previewSessions.delete(session.key);
+  removePreviewTab(session);
+  // Keep the visible body until its closing animation has finished.
+  if (session !== activePreview) session.body?.remove();
+  savePreviewTabs();
+}
+
+function showLoadedPreview(session) {
+  if (!session.pendingHtml) return;
+  session.body.innerHTML = session.pendingHtml;
+  session.pendingHtml = null;
+  runScriptsIn(session.body);
+  session.body.scrollTop = session.scrollTop;
+}
+
+function cancelPreviewRestoreAnimations() {
+  previewRestoreAnimations.forEach((animation) => animation.cancel());
+  previewRestoreAnimations = [];
+}
+
+function showPreview(session) {
+  cancelPreviewRestoreAnimations();
+  // Remove any closed bodies left behind if a new preview interrupts closing.
+  previewCard.querySelectorAll(".preview-body").forEach((body) => {
+    if (![...previewSessions.values()].some((item) => item.body === body)) {
+      body.remove();
+    } else {
+      body.hidden = body !== session.body;
+    }
+  });
+  activePreview = session;
+  previewGreen.dataset.href = `writings/${session.entry.folder}/${session.entry.filename}`;
+  previewOverlay.classList.remove("closing", "minimizing");
   previewOverlay.classList.add("open");
   previewOpen = true;
+  showLoadedPreview(session);
+  session.body.style.scrollBehavior = "auto";
+  session.body.scrollTop = session.scrollTop;
+  session.body.style.scrollBehavior = "";
+  previewRed.focus({ preventScroll: true });
+}
+
+async function openPreview(entry, opener = document.activeElement) {
+  const key = `${entry.folder}/${entry.filename}`;
+  const existing = previewSessions.get(key);
+  if (existing?.body) {
+    showPreview(existing);
+    return;
+  }
+
+  const body = document.createElement("div");
+  body.className = "preview-body";
+  body.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
+  const session = existing ?? { key, entry, scrollTop: 0, tab: null };
+  Object.assign(session, { body, opener, pendingHtml: null });
+  previewSessions.set(key, session);
+  previewCard.append(body);
+  showPreview(session);
 
   try {
     const html = await fetchPostBody(entry);
-    if (!previewOpen || requestId !== previewRequestId) return;
-
-    previewBody.innerHTML = `<h1>${entry.title}</h1>${html}`;
-    runScriptsIn(previewBody);
+    if (previewSessions.get(key) !== session) return;
+    session.pendingHtml = `<h1>${entry.title}</h1>${html}`;
   } catch {
-    if (!previewOpen || requestId !== previewRequestId) return;
-
-    previewBody.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;
+    if (previewSessions.get(key) !== session) return;
+    session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;
   }
+  if (activePreview === session && previewOpen) showLoadedPreview(session);
 }
 
-function closePreview() {
+function slidePreviewDown() {
+  cancelPreviewRestoreAnimations();
+  previewOverlay.classList.add("closing");
   previewOverlay.classList.remove("open");
   previewOpen = false;
   window.scrollTo(0, 1);
   requestAnimationFrame(() => window.scrollTo(0, 0));
 }
 
+function closePreview() {
+  if (!activePreview) return;
+  const session = activePreview;
+  if (session.tab) {
+    session.scrollTop = session.body.scrollTop;
+    savePreviewTabs();
+  } else if (previewSessions.has(session.key)) {
+    discardPreview(session);
+  }
+  slidePreviewDown();
+  activePreview = null;
+  const focusTarget =
+    session.opener?.isConnected && session.opener.getClientRects().length
+      ? session.opener
+      : nav.querySelector("a.active");
+  focusTarget?.focus({ preventScroll: true });
+}
+
+function minimizePreview() {
+  const session = activePreview;
+  if (!session) return;
+  if (!desktopPreview.matches && !session.tab) {
+    closePreview();
+    return;
+  }
+  const restore = session.tab
+    ? session.tab.querySelector(".preview-tab-restore")
+    : addPreviewTab(session);
+  session.tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const overlay = previewOverlay.getBoundingClientRect();
+  const tab = session.tab.getBoundingClientRect();
+  previewCard.style.setProperty("--minimize-x", `${tab.x + tab.width / 2 - overlay.x - overlay.width / 2}px`);
+  previewCard.style.setProperty("--minimize-y", `${tab.y + tab.height / 2 - overlay.y - overlay.height / 2}px`);
+  previewCard.style.setProperty("--minimize-scale-x", tab.width / previewCard.offsetWidth);
+  previewCard.style.setProperty("--minimize-scale-y", tab.height / previewCard.offsetHeight);
+  previewOverlay.classList.add("minimizing");
+  closePreview();
+  restore.focus({ preventScroll: true });
+}
+
+function addPreviewTab(session) {
+  const tab = document.createElement("div");
+  tab.className = "preview-tab";
+  const restore = document.createElement("button");
+  restore.type = "button";
+  restore.className = "preview-tab-restore";
+  restore.textContent = session.entry.title;
+  restore.setAttribute("aria-label", `Restore ${session.entry.title}`);
+  restore.addEventListener("click", () => {
+    const tabBounds = tab.getBoundingClientRect();
+    openPreview(session.entry);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const overlay = previewOverlay.getBoundingClientRect();
+    const x = tabBounds.left + tabBounds.width / 2 - (overlay.left + overlay.width / 2);
+    const y = tabBounds.top + tabBounds.height / 2 - (overlay.top + overlay.height / 2);
+    const scaleX = tabBounds.width / previewCard.offsetWidth;
+    const scaleY = tabBounds.height / previewCard.offsetHeight;
+    // Reverse the minimize transition, including its separate opacity timing.
+    previewRestoreAnimations = [
+      previewCard.animate([
+        { transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` },
+        { transform: "scale(1) translateY(0)" },
+      ], { duration: 350, easing: "cubic-bezier(0.75, 0, 0.6, 1)" }),
+      previewCard.animate([
+        { borderRadius: "50%" },
+        { borderRadius: "20px" },
+      ], { duration: 350, easing: "ease-out" }),
+      previewCard.animate([
+        { opacity: 0 },
+        { opacity: 1 },
+      ], { duration: 220, easing: "ease-out" }),
+    ];
+  });
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "preview-tab-close";
+  dismiss.textContent = "×";
+  dismiss.setAttribute("aria-label", `Close ${session.entry.title}`);
+  dismiss.addEventListener("click", () => {
+    discardPreview(session);
+    if (session === activePreview) closePreview();
+    const nextTab = previewDock.querySelector(".preview-tab-restore");
+    (nextTab || nav.querySelector("a.active"))?.focus({ preventScroll: true });
+  });
+  tab.append(restore, dismiss);
+  session.tab = tab;
+  previewDock.append(tab);
+  previewDock.hidden = false;
+  return restore;
+}
+
+previewOverlay.addEventListener("transitionend", (e) => {
+  if (
+    e.target.classList.contains("preview-card") &&
+    e.propertyName === "transform" &&
+    !previewOpen
+  ) {
+    previewOverlay.classList.remove("closing", "minimizing");
+    previewCard.querySelectorAll(".preview-body").forEach((body) => {
+      if (![...previewSessions.values()].some((session) => session.body === body)) {
+        body.remove();
+      }
+    });
+  }
+});
+
+function updateMinimizeLabel() {
+  const label = desktopPreview.matches ? "Minimize" : "Close";
+  previewYellow.title = label;
+  previewYellow.setAttribute("aria-label", label);
+}
+updateMinimizeLabel();
+desktopPreview.addEventListener("change", updateMinimizeLabel);
+previewDock.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+
 previewRed.addEventListener("click", closePreview);
-previewYellow.addEventListener("click", closePreview);
+previewYellow.addEventListener("click", minimizePreview);
 previewGreen.addEventListener("click", () => {
   const href = previewGreen.dataset.href;
   if (href) window.location.href = href;
 });
 previewOverlay.addEventListener("click", (e) => {
-  if (e.target === previewOverlay) closePreview();
+  if (e.target !== previewOverlay) return;
+  if (activePreview?.tab) minimizePreview();
+  else closePreview();
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && previewOpen) closePreview();
@@ -194,7 +420,7 @@ writingContent.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
   e.preventDefault();
   const entry = entryForPostLink(link);
-  if (entry) openPreview(entry);
+  if (entry) openPreview(entry, link);
 });
 
 function buildMonthHtml() {
@@ -291,7 +517,12 @@ let touchStartY = null;
 window.addEventListener(
   "touchstart",
   (e) => {
-    if (previewOpen || e.touches.length !== 1) {
+    if (
+      previewOpen ||
+      monthNav.contains(e.target) ||
+      previewDock.contains(e.target) ||
+      e.touches.length !== 1
+    ) {
       touchStartX = null;
       touchStartY = null;
       return;
@@ -304,7 +535,7 @@ window.addEventListener(
 window.addEventListener(
   "touchmove",
   (e) => {
-    if (previewOpen) return; // let preview-body scroll natively
+    if (previewOpen || monthNav.contains(e.target) || previewDock.contains(e.target)) return;
     e.preventDefault();
   },
   { passive: false },
@@ -555,6 +786,7 @@ window.addEventListener(
 );
 
 months = loadWritings();
+restorePreviewTabs();
 
 const openPostParam = new URLSearchParams(window.location.search).get(
   "openPost",

@@ -130,13 +130,13 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     <p class="lede">
                         I am interested in
                         <a
-                            href="https://www.ft.com"
+                            href="https://www.goodreads.com/book/show/6687247-too-big-to-fail"
                             target="_blank"
                             rel="noopener"
                             >finance</a
                         >,
                         <a
-                            href="https://www.economist.com"
+                            href="https://www.goodreads.com/book/show/199798515-what-went-wrong-with-capitalism"
                             target="_blank"
                             rel="noopener"
                             >economics</a
@@ -182,7 +182,13 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
         </main>
 
-        <div class="month-nav" id="month-nav" hidden>
+        <div
+            class="month-nav"
+            id="month-nav"
+            role="navigation"
+            aria-label="Writing by month"
+            hidden
+        >
             <ul id="month-nav-list"></ul>
         </div>
 
@@ -198,8 +204,8 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     <button
                         id="preview-yellow"
                         class="stoplight stoplight-yellow"
-                        title="Close"
-                        aria-label="Close"
+                        title="Minimize"
+                        aria-label="Minimize"
                     ></button>
                     <button
                         id="preview-green"
@@ -208,9 +214,10 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                         aria-label="Open full page"
                     ></button>
                 </div>
-                <div class="preview-body" id="preview-body"></div>
             </div>
         </div>
+
+        <div class="preview-dock" id="preview-dock" aria-label="Minimized articles" hidden></div>
 
         <script defer src="scripts/writings-manifest.js"></script>
         <script defer src="scripts/script.js"></script>
