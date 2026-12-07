@@ -458,11 +458,16 @@ h1 {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    transform: scale(0.96) translateY(12px);
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    /* Start below the viewport so opening mirrors the slide-down close. */
+    transform: translateY(110vh);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Snap back to the start position after closing without animating. */
+.preview-overlay:not(.open):not(.closing) .preview-card {
+    transition: none;
 }
 .preview-overlay.open .preview-card {
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
 }
 .preview-overlay.closing .preview-card {
     transform: translateY(110vh);
@@ -641,6 +646,7 @@ h1 {
     scrollbar-width: thin;
 }
 .preview-tab {
+    position: relative;
     display: flex;
     align-items: center;
     /* Include the tab width in the scrollable dock's intrinsic size. */
@@ -654,11 +660,39 @@ h1 {
         0 8px 24px rgba(0, 0, 0, 0.12),
         inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
+.preview-tab {
+    user-select: none;
+    touch-action: pan-y;
+}
+.preview-tab.dragging {
+    z-index: 1;
+    cursor: grabbing;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25);
+}
+.preview-tab::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.06);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
 @media (prefers-color-scheme: dark) {
     .preview-tab {
         box-shadow:
             0 8px 24px rgba(0, 0, 0, 0.35),
             inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .preview-tab::before {
+        background: rgba(255, 255, 255, 0.11);
+        box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+    }
+}
+@media (hover: hover) {
+    .preview-tab:hover::before {
+        opacity: 1;
     }
 }
 
@@ -697,6 +731,8 @@ h1 {
     }
 }
 .preview-tab button {
+    position: relative;
+    z-index: 1;
     appearance: none;
     border: 0;
     background: transparent;
@@ -725,17 +761,49 @@ h1 {
     white-space: nowrap;
 }
 .preview-tab .preview-tab-close {
+    position: relative;
     flex: none;
     width: 36px;
     height: 40px;
     margin-right: 4px;
-    border-radius: 999px;
-    font-size: 20px;
-    line-height: 1;
+    transition: opacity 0.15s ease;
 }
-.preview-tab .preview-tab-close:hover {
-    /* Keep the full click target, but highlight only the area around the icon. */
-    background: radial-gradient(circle, var(--border) 11.5px, transparent 12.5px);
+@media (hover: hover) {
+    .preview-tab .preview-tab-close {
+        opacity: 0;
+    }
+    .preview-tab:hover .preview-tab-close,
+    .preview-tab:focus-within .preview-tab-close {
+        opacity: 1;
+    }
+}
+/* The circle and × use whole-pixel offsets from the 36×40 target, so both sit exactly on its center (18, 20). */
+.preview-tab .preview-tab-close::before,
+.preview-tab .preview-tab-close::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+.preview-tab .preview-tab-close::before {
+    left: 10px;
+    top: 12px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--border);
+    opacity: 0;
+    transition: opacity 0.1s ease;
+}
+.preview-tab .preview-tab-close::after {
+    left: 14px;
+    top: 16px;
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 1l6 6M7 1 1 7' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.preview-tab .preview-tab-close:hover::before {
+    opacity: 1;
 }
 
 @media screen and (max-width: 880px) {

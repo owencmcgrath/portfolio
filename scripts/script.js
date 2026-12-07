@@ -67,9 +67,9 @@ function loadWritings() {
     };
   });
 
-  monthsData.sort((a, b) => b.folder.localeCompare(a.folder));
-
-  return monthsData;
+  return monthsData
+    .filter(({ entries }) => entries.length > 0)
+    .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
 const postBodyCache = new Map();
@@ -210,7 +210,7 @@ function cancelPreviewRestoreAnimations() {
   previewRestoreAnimations = [];
 }
 
-function showPreview(session) {
+function showPreview(session, { animate = true } = {}) {
   cancelPreviewRestoreAnimations();
   // Remove any closed bodies left behind if a new preview interrupts closing.
   previewCard.querySelectorAll(".preview-body").forEach((body) => {
@@ -225,8 +225,19 @@ function showPreview(session) {
   previewGreen.dataset.href = path;
   previewPath.textContent = path;
   previewPath.title = path;
+  if (!animate) {
+    // Skip the slide-up CSS transition when a WAAPI restore animation takes over.
+    previewCard.style.transition = "none";
+  } else if (!previewOpen && !previewOverlay.classList.contains("closing")) {
+    // Commit the closed position even when opening from a URL before first paint.
+    void previewCard.offsetWidth;
+  }
   previewOverlay.classList.remove("closing", "minimizing");
   previewOverlay.classList.add("open");
+  if (!animate) {
+    void previewCard.offsetWidth;
+    previewCard.style.transition = "";
+  }
   previewOpen = true;
   showLoadedPreview(session);
   session.body.style.scrollBehavior = "auto";
@@ -235,11 +246,11 @@ function showPreview(session) {
   previewCard.focus({ preventScroll: true });
 }
 
-async function openPreview(entry, opener = document.activeElement) {
+async function openPreview(entry, opener = document.activeElement, options = {}) {
   const key = `${entry.folder}/${entry.filename}`;
   const existing = previewSessions.get(key);
   if (existing?.body) {
-    showPreview(existing);
+    showPreview(existing, options);
     return;
   }
 
@@ -250,7 +261,7 @@ async function openPreview(entry, opener = document.activeElement) {
   Object.assign(session, { body, opener, pendingHtml: null });
   previewSessions.set(key, session);
   previewCard.append(body);
-  showPreview(session);
+  showPreview(session, options);
 
   try {
     const html = await fetchPostBody(entry);
@@ -322,8 +333,9 @@ function addPreviewTab(session) {
   restore.setAttribute("aria-label", `Restore ${session.entry.title}`);
   restore.addEventListener("click", () => {
     const tabBounds = tab.getBoundingClientRect();
-    openPreview(session.entry);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const skipMotion = reduceMotion.matches;
+    openPreview(session.entry, restore, { animate: false });
+    if (skipMotion) return;
 
     const overlay = previewOverlay.getBoundingClientRect();
     const x = tabBounds.left + tabBounds.width / 2 - (overlay.left + overlay.width / 2);
@@ -334,7 +346,7 @@ function addPreviewTab(session) {
     previewRestoreAnimations = [
       previewCard.animate([
         { transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})` },
-        { transform: "scale(1) translateY(0)" },
+        { transform: "translate(0px, 0px) scale(1, 1)" },
       ], { duration: 350, easing: "cubic-bezier(0.75, 0, 0.6, 1)" }),
       previewCard.animate([
         { borderRadius: "50%" },
@@ -349,7 +361,6 @@ function addPreviewTab(session) {
   const dismiss = document.createElement("button");
   dismiss.type = "button";
   dismiss.className = "preview-tab-close";
-  dismiss.textContent = "×";
   dismiss.setAttribute("aria-label", `Close ${session.entry.title}`);
   dismiss.addEventListener("click", () => {
     discardPreview(session);
@@ -358,10 +369,102 @@ function addPreviewTab(session) {
     (nextTab || nav.querySelector("a.active"))?.focus({ preventScroll: true });
   });
   tab.append(restore, dismiss);
+  attachTabReorder(tab);
   session.tab = tab;
   previewDock.append(tab);
   previewDock.hidden = false;
   return restore;
+}
+
+const tabReorderThreshold = 4;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let suppressTabClick = false;
+
+// A drag ends with a click on the tab; ignore it so the tab doesn't restore.
+previewDock.addEventListener("click", (e) => {
+  if (!suppressTabClick) return;
+  suppressTabClick = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+function slideTab(item, dx) {
+  if (!dx || reduceMotion.matches) return;
+  item.animate(
+    [{ transform: `translateX(${dx}px)` }, { transform: "translateX(0)" }],
+    { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  );
+}
+
+function attachTabReorder(tab) {
+  let pointerId = null;
+  let startX = 0;
+  let grabX = 0;
+  let translateX = 0;
+  let dragging = false;
+
+  // Keep the tab under the pointer, even after its layout slot changes.
+  const followPointer = (clientX) => {
+    const delta = clientX - grabX - tab.getBoundingClientRect().left;
+    if (!delta) return;
+    translateX += delta;
+    tab.style.transform = `translateX(${translateX}px)`;
+  };
+
+  const swapWith = (clientX, insert) => {
+    const tabs = [...previewDock.children];
+    const lefts = new Map(tabs.map((item) => [item, item.getBoundingClientRect().left]));
+    insert();
+    for (const item of tabs) {
+      if (item !== tab) slideTab(item, lefts.get(item) - item.getBoundingClientRect().left);
+    }
+    followPointer(clientX);
+  };
+
+  const updateDrag = (clientX) => {
+    followPointer(clientX);
+    const center = clientX - grabX + tab.offsetWidth / 2;
+    const next = tab.nextElementSibling;
+    const prev = tab.previousElementSibling;
+    if (next && center > next.getBoundingClientRect().left + next.offsetWidth / 2) {
+      swapWith(clientX, () => previewDock.insertBefore(next, tab));
+    } else if (prev && center < prev.getBoundingClientRect().left + prev.offsetWidth / 2) {
+      swapWith(clientX, () => previewDock.insertBefore(tab, prev));
+    }
+  };
+
+  const endDrag = (e) => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    if (!dragging) return;
+    dragging = false;
+    tab.classList.remove("dragging");
+    slideTab(tab, translateX);
+    tab.style.transform = "";
+    translateX = 0;
+    suppressTabClick = true;
+    setTimeout(() => { suppressTabClick = false; }, 0);
+    savePreviewTabs();
+  };
+
+  tab.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || pointerId !== null) return;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    grabX = e.clientX - tab.getBoundingClientRect().left;
+  });
+  tab.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== pointerId) return;
+    if (!dragging) {
+      if (Math.abs(e.clientX - startX) < tabReorderThreshold) return;
+      dragging = true;
+      tab.setPointerCapture(pointerId);
+      tab.classList.add("dragging");
+    }
+    updateDrag(e.clientX);
+  });
+  tab.addEventListener("pointerup", endDrag);
+  tab.addEventListener("pointercancel", endDrag);
 }
 
 previewOverlay.addEventListener("transitionend", (e) => {
@@ -461,9 +564,20 @@ function renderMonth() {
 }
 
 let transitioning = false;
+let monthTransition;
+
+function resetMonthTransition() {
+  monthTransition?.abort();
+  monthTransition = null;
+  transitioning = false;
+  writingContent.classList.remove("slide-out-up", "slide-out-down", "slide-in-up", "slide-in-down");
+}
+
 function transitionToMonth(newIndex, direction) {
   if (transitioning || newIndex === monthIndex) return;
   transitioning = true;
+  monthTransition = new AbortController();
+  const listenerOptions = { once: true, signal: monthTransition.signal };
 
   const outClass = direction === "down" ? "slide-out-up" : "slide-out-down";
   const inClass = direction === "down" ? "slide-in-up" : "slide-in-down";
@@ -473,25 +587,16 @@ function transitionToMonth(newIndex, direction) {
 
   writingContent.addEventListener(
     "animationend",
-    function onOut() {
-      writingContent.removeEventListener("animationend", onOut);
+    () => {
       monthIndex = newIndex;
       writingContent.innerHTML = buildMonthHtml();
       writingContent.classList.remove(outClass);
       writingContent.classList.add(inClass);
       updateMonthNavActive();
 
-      writingContent.addEventListener(
-        "animationend",
-        function onIn() {
-          writingContent.removeEventListener("animationend", onIn);
-          writingContent.classList.remove(inClass);
-          transitioning = false;
-        },
-        { once: true },
-      );
+      writingContent.addEventListener("animationend", resetMonthTransition, listenerOptions);
     },
-    { once: true },
+    listenerOptions,
   );
 }
 
@@ -575,6 +680,8 @@ function showView(item) {
   const target = item === "writing" ? writingView : aboutView;
   const other = item === "writing" ? aboutView : writingView;
 
+  // Hiding Writing cancels its animation without firing animationend.
+  if (transitioning) resetMonthTransition();
   other.hidden = true;
   target.hidden = false;
 

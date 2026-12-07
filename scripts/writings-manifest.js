@@ -15,6 +15,18 @@
 
 const writingsManifest = [
   {
+    folder: "2026-12",
+    posts: [
+      {
+        file: "what-i-read-in-2026.html",
+        title: "What I Read in 2026",
+        date: "12-06-2026",
+        excerpt:
+          "Seven and a half books in 2026, from behavioral economics to financial crises, and what I plan to read next.",
+      },
+    ],
+  },
+  {
     folder: "2026-07",
     posts: [
       {
