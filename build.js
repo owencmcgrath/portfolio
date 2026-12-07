@@ -14,9 +14,8 @@ const production = process.argv.includes("--production");
 const OUTPUT = production ? path.join(ROOT, "dist") : ROOT;
 const DOMAIN = "https://www.owencmcgrath.com";
 const PERSON_ID = `${DOMAIN}/#person`;
-const FALLBACK_OG_IMAGE = `${DOMAIN}/images/og.jpg`;
-const FALLBACK_OG_IMAGE_ALT =
-  "Owen McGrath — Technical Program Manager at FNBO";
+const FALLBACK_OG_IMAGE = `${DOMAIN}/images/og-portfolio.jpg`;
+const FALLBACK_OG_IMAGE_ALT = "Owen McGrath wordmark with a slashed zero";
 const OG_IMAGE_TYPES = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",

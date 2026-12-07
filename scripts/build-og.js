@@ -3,8 +3,7 @@
 // as designed cards instead of raw headshots.
 //
 // Outputs:
-//   images/og.jpg                     - home page card (used via og:image on
-//                                       index.html and as the build.js fallback)
+//   images/og-portfolio.jpg           - home page card (also the post fallback)
 //   content/<folder>/<base>.og.jpg    - per-post card from the writings
 //                                       manifest; build.js picks these up
 //                                       automatically (see findOgImage).
@@ -27,7 +26,6 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 const BG = "#111111";
 const FG = "#f5f5f5";
-const SUB = "#e0e0e0";
 const MUTED = "#9a9a9a";
 const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 
@@ -80,48 +78,22 @@ function baseSvg() {
   );
 }
 
-function fadeSvg(left, width) {
-  // gradient fading BG -> transparent, drawn over the left edge of the photo
-  return Buffer.from(
-    `<svg width="${width}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="${BG}" stop-opacity="1"/>
-      <stop offset="1" stop-color="${BG}" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <rect width="${width}" height="${HEIGHT}" fill="url(#g)"/>
-</svg>`
-  );
-}
-
-async function photoPanel() {
-  const src = path.join(ROOT, "images", "headshot-1.avif");
-  const W = 470;
-  return sharp(src)
-    .resize(W, HEIGHT, { fit: "cover", position: "attention" })
-    .jpeg({ quality: 88 })
-    .toBuffer()
-    .then((buffer) => ({ buffer, left: WIDTH - W }));
-}
-
 async function homeCard() {
-  const photo = await photoPanel();
-  const text = `<svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-  <rect x="80" y="150" width="72" height="6" fill="${FG}"/>
-  <text x="80" y="262" font-family="${FONT}" font-size="88" font-weight="700" fill="${FG}" letter-spacing="-1.5">Owen McGrath</text>
-  <text x="80" y="330" font-family="${FONT}" font-size="34" font-weight="500" fill="${SUB}">Technical Program Manager</text>
-  <text x="80" y="378" font-family="${FONT}" font-size="24" font-weight="400" fill="${MUTED}" letter-spacing="0.5">FNBO · Reporting &amp; Automation</text>
-  <text x="80" y="522" font-family="${FONT}" font-size="23" font-weight="500" fill="${FG}" letter-spacing="1.5">owencmcgrath.com</text>
+  // Draw the slashed zero as a path so its shape doesn't depend on build fonts.
+  const card = `<svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
+  <rect width="${WIDTH}" height="${HEIGHT}" fill="#fcfcfc"/>
+  <g fill="none" stroke="#050505">
+    <path d="M220 91 C132 91 84 178 84 329 C84 480 132 567 220 567 C308 567 356 480 356 329 C356 178 308 91 220 91 Z" stroke-width="44"/>
+    <path d="M100 437 L340 215" stroke-width="34"/>
+  </g>
+  <g font-family="${FONT}" font-size="128" font-weight="400" fill="#050505">
+    <text x="455" y="414">Owen</text>
+    <text x="455" y="560">McGrath</text>
+  </g>
 </svg>`;
-  const out = path.join(ROOT, "images", "og.jpg");
-  await sharp(baseSvg())
-    .composite([
-      { input: photo.buffer, left: photo.left, top: 0 },
-      { input: fadeSvg(0, 220), left: photo.left - 90, top: 0 },
-      { input: Buffer.from(text), left: 0, top: 0 },
-    ])
-    .jpeg({ quality: 82, mozjpeg: true })
+  const out = path.join(ROOT, "images", "og-portfolio.jpg");
+  await sharp(Buffer.from(card))
+    .jpeg({ quality: 90, mozjpeg: true })
     .toFile(out);
   return out;
 }

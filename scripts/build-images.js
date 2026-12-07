@@ -25,7 +25,7 @@ const SOURCE_EXTS = new Set([".jpg", ".jpeg", ".png", ".avif", ".webp"]);
 // about-page headshot). Add a path here whenever a new standalone image
 // gets a srcset in index.html or another template. This is a deliberate
 // allowlist, not an auto-discovered directory: images/ also holds
-// meta-tag-only assets (og.jpg for og:image/twitter:image) that are
+// meta-tag-only assets (og-portfolio.jpg for og:image/twitter:image) that are
 // referenced as one fixed URL each and must NOT
 // get width derivatives generated for them.
 const RESPONSIVE_IMAGES = ["images/headshot-1.avif"];
