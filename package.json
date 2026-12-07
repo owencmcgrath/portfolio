@@ -1,7 +1,8 @@
 {
   "private": true,
   "scripts": {
-    "build": "node scripts/build-images.js && node build.js --production"
+    "og": "node scripts/build-og.js",
+    "build": "node scripts/build-og.js && node scripts/build-images.js && node build.js --production"
   },
   "dependencies": {
     "sharp": "^0.35.4"

@@ -14,8 +14,15 @@ const production = process.argv.includes("--production");
 const OUTPUT = production ? path.join(ROOT, "dist") : ROOT;
 const DOMAIN = "https://www.owencmcgrath.com";
 const PERSON_ID = `${DOMAIN}/#person`;
-const FALLBACK_OG_IMAGE = `${DOMAIN}/images/headshot-og.jpg`;
-const FALLBACK_OG_IMAGE_ALT = "Portrait of Owen McGrath";
+const FALLBACK_OG_IMAGE = `${DOMAIN}/images/og.jpg`;
+const FALLBACK_OG_IMAGE_ALT =
+  "Owen McGrath — Technical Program Manager at FNBO";
+const OG_IMAGE_TYPES = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
 
 const writingsManifest = require("./scripts/writings-manifest.js");
 const template = fs.readFileSync(path.join(ROOT, "post-template.html"), "utf8");
@@ -149,9 +156,12 @@ for (const month of writingsManifest) {
     const og = findOgImage(folder, post.file);
     let ogImageUrl = FALLBACK_OG_IMAGE;
     let ogImageAlt = FALLBACK_OG_IMAGE_ALT;
+    let ogImageType = "image/jpeg";
     if (og) {
       ogImageUrl = og.url;
       ogImageAlt = escapeAttr(`Cover image for: ${post.title}`);
+      ogImageType =
+        OG_IMAGE_TYPES[path.extname(og.path).toLowerCase()] ?? "image/jpeg";
       console.log(`  og image: ${path.relative(ROOT, og.path)}`);
     }
 
@@ -178,6 +188,8 @@ for (const month of writingsManifest) {
       .join(ogImageUrl)
       .split("{{OG_IMAGE_ALT}}")
       .join(ogImageAlt)
+      .split("{{OG_IMAGE_TYPE}}")
+      .join(ogImageType)
       .split("{{JSON_LD}}")
       .join(jsonLd)
       .split("{{BODY}}")
