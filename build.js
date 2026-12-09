@@ -102,6 +102,7 @@ if (production) {
     "favicon.svg",
     "robots.txt",
     "owen-mcgrath-resume.pdf",
+    "smooth-scroll.js",
     "images",
     "styles",
     "scripts/script.js",

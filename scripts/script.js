@@ -183,6 +183,59 @@ function runScriptsIn(container) {
   });
 }
 
+// --- Lenis smooth scrolling inside previews ---
+// Each loaded preview body gets its own Lenis instance wrapped on the
+// (nested) .preview-body scroller; the homepage itself never scrolls, so
+// its wheel-to-change-month behavior is untouched. A single rAF loop
+// drives whichever preview is active, mirroring the post pages' ticker.
+let previewRafId = null;
+function rafPreviewLenis(time) {
+  previewRafId = null;
+  activePreview?.lenis?.raf(time);
+  if (previewOpen) previewRafId = requestAnimationFrame(rafPreviewLenis);
+}
+function startPreviewRaf() {
+  if (previewRafId === null && previewOpen) {
+    previewRafId = requestAnimationFrame(rafPreviewLenis);
+  }
+}
+function ensurePreviewLenis(session) {
+  // Only once real content is in the body: Lenis measures the wrapper's
+  // scrollHeight up front, which is wrong for the loading placeholder.
+  if (!session.body || session.lenis || !session.loaded) return;
+  if (reduceMotion.matches || typeof Lenis === "undefined") return;
+  // Lenis sets scrollTop every frame; the CSS smooth behavior on
+  // .preview-body would double-smooth it.
+  session.body.style.scrollBehavior = "auto";
+  session.lenis = new Lenis({
+    wrapper: session.body,
+    content: session.body,
+    lerp: 0.1,
+  });
+  // Late-loading images grow the content without resizing the wrapper,
+  // so refresh Lenis' scroll limits when one finishes loading.
+  session.body.addEventListener(
+    "load",
+    (e) => {
+      if (e.target?.tagName === "IMG") session.lenis?.resize();
+    },
+    true,
+  );
+  startPreviewRaf();
+}
+function syncPreviewLenis(session) {
+  ensurePreviewLenis(session);
+  if (session.lenis) {
+    session.lenis.resize();
+    session.lenis.scrollTo(session.scrollTop, { immediate: true, force: true });
+  }
+  startPreviewRaf();
+}
+function destroyPreviewLenis(session) {
+  session.lenis?.destroy();
+  session.lenis = null;
+}
+
 function removePreviewTab(session) {
   session.tab?.remove();
   session.tab = null;
@@ -192,6 +245,7 @@ function removePreviewTab(session) {
 function discardPreview(session) {
   previewSessions.delete(session.key);
   removePreviewTab(session);
+  destroyPreviewLenis(session);
   // Keep the visible body until its closing animation has finished.
   if (session !== activePreview) session.body?.remove();
   savePreviewTabs();
@@ -203,6 +257,8 @@ function showLoadedPreview(session) {
   session.pendingHtml = null;
   runScriptsIn(session.body);
   session.body.scrollTop = session.scrollTop;
+  session.loaded = true;
+  syncPreviewLenis(session);
 }
 
 function cancelPreviewRestoreAnimations() {
@@ -243,6 +299,7 @@ function showPreview(session, { animate = true } = {}) {
   session.body.style.scrollBehavior = "auto";
   session.body.scrollTop = session.scrollTop;
   session.body.style.scrollBehavior = "";
+  syncPreviewLenis(session);
   previewCard.focus({ preventScroll: true });
 }
 
@@ -490,6 +547,23 @@ function updateMinimizeLabel() {
 updateMinimizeLabel();
 desktopPreview.addEventListener("change", updateMinimizeLabel);
 previewDock.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+
+// In-page anchors inside a preview (e.g. footnote refs) scroll via Lenis
+// instead of the browser's jump; without Lenis (reduced motion) the
+// native anchor behavior is left alone.
+previewCard.addEventListener("click", (e) => {
+  const link = e.target.closest?.('a[href^="#"]');
+  if (!link) return;
+  const hash = link.getAttribute("href");
+  if (!hash || hash.length < 2) return;
+  const target = document.getElementById(hash.slice(1));
+  const session = [...previewSessions.values()].find((item) =>
+    item.body?.contains(target),
+  );
+  if (!target || !session?.lenis) return;
+  e.preventDefault();
+  session.lenis.scrollTo(target);
+});
 
 previewRed.addEventListener("click", closePreview);
 previewYellow.addEventListener("click", minimizePreview);
