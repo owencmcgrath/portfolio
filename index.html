@@ -97,7 +97,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         </script>
     </head>
     <body>
-        <nav id="pill-nav">
+        <nav id="pill-nav" aria-label="Primary">
             <div class="pill-bg"></div>
             <a class="active" data-item="about" href="#about-view">About</a>
             <a data-item="writing" href="#writing-view">Writing</a>
@@ -196,32 +196,34 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
         </main>
 
-        <div
+        <nav
             class="month-nav"
             id="month-nav"
-            role="navigation"
             aria-label="Writing by month"
             hidden
         >
             <ul id="month-nav-list"></ul>
-        </div>
+        </nav>
 
         <div class="preview-overlay" id="preview-overlay">
             <div class="preview-card" tabindex="-1">
                 <div class="preview-toolbar">
                     <button
+                        type="button"
                         id="preview-red"
                         class="stoplight stoplight-red"
                         title="Close"
                         aria-label="Close"
                     ></button>
                     <button
+                        type="button"
                         id="preview-yellow"
                         class="stoplight stoplight-yellow"
                         title="Minimize"
                         aria-label="Minimize"
                     ></button>
                     <button
+                        type="button"
                         id="preview-green"
                         class="stoplight stoplight-green"
                         title="Open full page"
@@ -269,7 +271,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
         </div>
 
-        <div class="preview-dock" id="preview-dock" aria-label="Minimized articles" hidden></div>
+        <section class="preview-dock" id="preview-dock" aria-label="Minimized articles" hidden></section>
 
         <script defer src="scripts/writings-manifest.js"></script>
         <script
