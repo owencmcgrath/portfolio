@@ -33,6 +33,61 @@ No tests and no linter exist. `npm run build` + eyeballing the diff of
 generated output is the verification story. CI (`.github/workflows/validate.yml`)
 runs `npm ci && npm run build` on push/PR to `main`. Node 20 (see `.nvmrc`).
 
+## Working with multiple sessions — one worktree per session (default)
+
+**Default pattern: one session = one worktree = one branch = one
+issue/PR.** Never run two agents/sessions in the same checkout folder:
+sessions in one folder share HEAD, the index, uncommitted changes, and
+generated output (`dist/`, `writings/`), so a branch switch, stash, or
+build in one silently changes the other's work. A git worktree is a
+separate folder checking out a separate branch; sessions in different
+worktrees only share committed history.
+
+Setup (from the main checkout, then open the session *in the new folder*):
+
+```sh
+git fetch origin
+git worktree add ../portfolio-<issue> -b <type>/<slug> origin/main
+cd ../portfolio-<issue>
+npm ci   # once per worktree; node_modules is not shared
+```
+
+Branch: `<type>/<slug>` matching commit-prefix style (e.g.
+`perf/dist-and-gsap` for epic #6 sub-issue #8). A tracking-epic branch
+(e.g. `chore/codebase-improvement-backlog` for #6) is a marker only —
+sessions do not all commit to it; each sub-issue gets its own branch/PR
+to `main` and is checked off on the epic after merge.
+
+Rules while a worktree is active:
+
+- Stay on your branch in your folder. Do not switch branches or
+  `git stash` (the stash is shared across worktrees — use a WIP commit
+  on your own branch instead).
+- Uncommitted changes are invisible to other worktrees (they start clean
+  from `origin/main`). Commit/merge before expecting work elsewhere.
+- `npm run serve` hardcodes port 8000; concurrent previews need distinct
+  ports, e.g. `python3 -m http.server 8001` in that worktree.
+- Run the Definition of done in your own worktree; its `dist/` diff is
+  meaningful precisely because no other session writes there.
+
+Parallel vs sequential:
+
+- Parallel sessions only when the issues' "files touched" lists are
+  disjoint. Shared-file siblings merge sequentially, then each remaining
+  worktree rebases before continuing:
+  `git fetch origin && git rebase origin/main` (inside that worktree).
+- Current example — epic #6: `build.js` sub-issues (#8 → #9 → #10 → #12 →
+  #15 → #16) and `scripts/script.js` sub-issues (#11, #13 → #14) are
+  sequential chains; see #6 for the full order and blocked-by links.
+
+Cleanup after merge:
+
+```sh
+git worktree remove ../portfolio-<issue>
+git branch -d <type>/<slug>
+git worktree list   # audit active worktrees/branches
+```
+
 ## File map — source vs generated (critical)
 
 **Edit only the SOURCE files.** These look editable but are generated —
@@ -200,8 +255,10 @@ preserve the guards).
 ## Definition of done for a code change
 
 1. `npm run check` passes (syntax).
-2. `npm run build` passes; diff `dist/writings/**` against
-   `git stash`/previous build to confirm only intended generated changes.
+2. `npm run build` passes; diff `dist/writings/**` against a previous
+   build (saved `dist/` copy or a clean worktree — not `git stash` while
+   other worktrees are active; the stash is shared across worktrees) to
+   confirm only intended generated changes.
 3. New public runtime files are added to `build.js` `publicPaths`;
    new standalone responsive images to `build-images.js` `RESPONSIVE_IMAGES`.
 4. If you changed a duplicated string (bio, CSP, credit, domain), you
