@@ -248,7 +248,7 @@ Source files:
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
 - `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
 - `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
-- `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.80, accessibility/best-practices/SEO ≥0.90) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
+- `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
 - `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check)
 - `build.js` — post-page + sitemap generator, production copy to `dist/`
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
