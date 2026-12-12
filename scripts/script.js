@@ -72,7 +72,7 @@ function loadWritings() {
     .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
-const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink">Cordelia</a>, my favorite text editor</p>`;
+const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink">Cordelia</a>, my favorite text editor.</p>`;
 
 const postBodyCache = new Map();
 
