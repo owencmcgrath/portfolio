@@ -377,9 +377,16 @@ preserve the guards).
   pages). The narration credit discloses the AI voice
   (speechify.ai) — credits live outside fragments, so narration
   extraction never reads them aloud.
-- Every outbound link opens in a new tab (`target=_blank rel=noopener`),
+- Every off-site link opens in a new tab (`target=_blank rel=noopener`),
   applied at runtime by `openLinksInNewTab()` (home) and smooth-scroll.js
-  (posts); in-page `#anchors` are exempt. Don't remove.
+  (posts); same-site links and in-page `#anchors` are exempt — don't
+  force `_blank` on them. Same-site means resolving same-origin against
+  `location`, plus the `owencmcgrath.com`/`www.owencmcgrath.com` pair:
+  both hosts count as this site whichever served the page, so absolute
+  own-domain cross-links stay same-tab across the apex/www pair.
+  Exception: the résumé PDF (`owen-mcgrath-resume.pdf` in `index.html`)
+  deliberately keeps `target="_blank"` so the browser PDF viewer doesn't
+  replace the portfolio tab. Don't remove the off-site rule.
 - `vercel.json` `outputDirectory: dist`, `buildCommand: npm run build` —
   Vercel never serves the source tree. Local `node build.js` output
   (`writings/`) exists only for preview.
