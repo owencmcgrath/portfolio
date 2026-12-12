@@ -79,3 +79,5 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 });
+
+const gateTestBroken = ;
