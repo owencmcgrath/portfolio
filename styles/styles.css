@@ -632,6 +632,14 @@ h1 {
 .preview-body ol.footnotes li {
     margin-bottom: 10px;
 }
+.preview-body p.article-credit {
+    margin: 56px 0 0;
+    padding-top: 24px;
+    border-top: 0.5px solid var(--border);
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+}
 
 /* Minimized previews remain available while browsing the site. */
 .preview-dock {

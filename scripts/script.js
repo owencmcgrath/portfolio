@@ -72,6 +72,8 @@ function loadWritings() {
     .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
+const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink">Cordelia</a>, my favorite text editor</p>`;
+
 const postBodyCache = new Map();
 
 function fetchPostBody(entry) {
@@ -323,7 +325,7 @@ async function openPreview(entry, opener = document.activeElement, options = {})
   try {
     const html = await fetchPostBody(entry);
     if (previewSessions.get(key) !== session) return;
-    session.pendingHtml = `<h1>${entry.title}</h1>${html}`;
+    session.pendingHtml = `<h1>${entry.title}</h1>${html}${ARTICLE_CREDIT_HTML}`;
   } catch {
     if (previewSessions.get(key) !== session) return;
     session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;

@@ -222,3 +222,13 @@ body {
 .post-body ol.footnotes li {
     margin-bottom: 10px;
 }
+
+/* --- article credit --- */
+.post-body p.article-credit {
+    margin: 56px 0 0;
+    padding-top: 24px;
+    border-top: 0.5px solid var(--border);
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--muted);
+}
