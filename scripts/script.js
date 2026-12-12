@@ -960,7 +960,9 @@ nav.addEventListener("pointermove", (e) => {
     pillBg.style.transition = "none";
     try {
       nav.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // Pointer already inactive/released — drag still works without capture.
+    }
   }
   const links = nav.querySelectorAll("a");
   const min = links[0].offsetLeft - 6;
