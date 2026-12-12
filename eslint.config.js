@@ -64,7 +64,8 @@ module.exports = [
     // Cross-script and CDN globals: writings-manifest.js declares
     // writingsManifest as a top-level const in an earlier classic
     // script; Lenis comes from the jsDelivr CDN script tag;
-    // resetNarrationUI is exposed on window by narration.js.
+    // resetNarrationUI/pauseNarration/restoreNarration are exposed
+    // on window by narration.js.
     languageOptions: {
       ...browserScript.languageOptions,
       globals: {
@@ -72,6 +73,8 @@ module.exports = [
         writingsManifest: "readonly",
         Lenis: "readonly",
         resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
       },
     },
     rules: { ...browserScript.rules },
