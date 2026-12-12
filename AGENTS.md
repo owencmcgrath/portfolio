@@ -386,7 +386,10 @@ preserve the guards).
   own-domain cross-links stay same-tab across the apex/www pair.
   Exception: the résumé PDF (`owen-mcgrath-resume.pdf` in `index.html`)
   deliberately keeps `target="_blank"` so the browser PDF viewer doesn't
-  replace the portfolio tab. Don't remove the off-site rule.
+  replace the portfolio tab. The preview green stoplight ("Open full
+  page") follows the same rule: a plain click navigates same-tab to the
+  standalone page; only a modified/middle click opens a new tab. Don't
+  remove the off-site rule.
 - `vercel.json` `outputDirectory: dist`, `buildCommand: npm run build` —
   Vercel never serves the source tree. Local `node build.js` output
   (`writings/`) exists only for preview.

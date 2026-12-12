@@ -627,9 +627,17 @@ previewCard.addEventListener("click", (e) => {
 
 previewRed.addEventListener("click", closePreview);
 previewYellow.addEventListener("click", minimizePreview);
-previewGreen.addEventListener("click", () => {
+previewGreen.addEventListener("click", (e) => {
   const href = previewGreen.dataset.href;
-  if (href) window.open(href, "_blank");
+  if (!href) return;
+  // Plain click expands the preview to the standalone page in this tab
+  // (same-site navigation — see openLinksInNewTab above); a modified or
+  // middle click keeps the explicit new-tab behaviour.
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
+    window.open(href, "_blank");
+  } else {
+    window.location.href = href;
+  }
 });
 previewOverlay.addEventListener("click", (e) => {
   if (e.target !== previewOverlay) return;
