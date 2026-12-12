@@ -99,7 +99,7 @@ body::-webkit-scrollbar {
 }
 
 /* --- top pill nav --- */
-nav {
+#pill-nav {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -117,11 +117,11 @@ nav {
     cursor: grab;
 }
 
-nav.dragging,
-nav.dragging a {
+#pill-nav.dragging,
+#pill-nav.dragging a {
     cursor: grabbing;
 }
-nav .pill-bg {
+#pill-nav .pill-bg {
     position: absolute;
     top: 6px;
     left: 6px;
@@ -134,7 +134,7 @@ nav .pill-bg {
         width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     z-index: 0;
 }
-nav a {
+#pill-nav a {
     position: relative;
     z-index: 1;
     padding: 8px 18px;
@@ -152,11 +152,11 @@ nav a {
        narrower than the link once the weight finishes changing. */
     transition: color 0.2s ease;
 }
-nav a.active {
+#pill-nav a.active {
     color: var(--heading);
     font-weight: 500;
 }
-nav a:not(.active):hover {
+#pill-nav a:not(.active):hover {
     color: var(--heading);
 }
 
@@ -346,7 +346,7 @@ h1 {
     body {
         padding-top: 12px;
     }
-    nav a {
+    #pill-nav a {
         padding: 8px 14px;
         font-size: 13px;
     }
