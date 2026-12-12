@@ -29,22 +29,34 @@ worth of runtime behavior:
 |---|---|
 | `npm run build` | Full production build → `dist/` (what Vercel runs) |
 | `npm run build:pages` | `node build.js` only: regenerate `writings/` + local `sitemap.xml` in the source tree for preview |
+| `npm run smoke:dist` | `node scripts/smoke-dist.js`: serve `dist/` (needs a prior `npm run build`) and assert pages/fragments/assets/anchors/sitemap resolve; add `--external` to also fetch off-site links |
 | `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
 | `npm run narration` | `node scripts/build-narration.js`: generate missing/stale article narration MP3s via Speechify (needs `SPEECHIFY_API_KEY`, env or gitignored `.env`); `--dry-run` prints the extraction/chunking plan |
 | `npm run check` | Syntax-check every JS file (`node --check`) |
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
-No tests and no linter exist. `npm run build` + eyeballing the diff of
+No unit-test suite exists (CI smoke/HTML/Lighthouse checks below are not a
+substitute for the Ardia pass). `npm run build` + eyeballing the diff of
 generated output is **not** sufficient verification on its own: every change
 must also be tested in a web browser with `ardia` (see Testing / verification
-below). CI (`.github/workflows/validate.yml`) runs `npm ci`, `npm run check`,
-and `npm run build` on push/PR to `main`. Its `build` job (status check context
+below). CI (`.github/workflows/validate.yml`) runs on push/PR to `main`
+(plus `workflow_dispatch` and a weekly Monday `schedule`): `npm ci`,
+`npm run check`, `npm run build`, `node scripts/smoke-dist.js` (serves
+`dist/` and asserts every page, preview fragment, narration MP3, OG image,
+local reference/anchor, and that the auto-written `dist/sitemap.xml` lists
+exactly the home page + published posts), `html-validate` on the generated
+pages (`.htmlvalidate.js`), and Lighthouse budgets (`.lighthouserc.cjs`,
+URLs derived from the manifest). The scheduled run additionally runs the
+smoke test with `--external` (off-site links; common bot-block statuses are
+warnings). Its `build` job (status check context
 `build` — the check-run/job name, *not* `build site / build`) is a
 **required check** in the "Require CI" ruleset
 protecting `main`: direct pushes/deletions are blocked and a PR cannot merge
 until that check passes on the latest `main`-based head (admins included, no
 bypass actors). If you rename the workflow/job, update the ruleset's required
-context to match or the gate silently stops applying. Node 20 (see `.nvmrc`).
+context to match or the gate silently stops applying. Steps added to the
+`build` job are gated automatically; a *new job* needs its own required
+context added to the ruleset or it will not block merges. Node 20 (see `.nvmrc`).
 
 ## Testing / verification — Ardia required
 
@@ -234,6 +246,10 @@ Source files:
 - `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis + GSAP); **not** a build script despite living in `scripts/`
 - `scripts/narration.js` — runtime narration UI + playback shared by preview + standalone pages; round button flips play (idle/paused) ↔ waveform (playing, pause glyph on hover/focus) via `aria-pressed`, emits a bubbling `narration:toggle` event, and drives one shared `<audio>` element over the build-time MP3s (src stamped per button: `data-narration-src` by script.js/build.js, else derived from `data-article-key`). Exposes `window.resetNarrationUI()` (also stops audio), called (typeof-guarded) by script.js on every `showPreview` so a newly opened article starts idle
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
+- `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
+- `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
+- `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
+- `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check)
 - `build.js` — post-page + sitemap generator, production copy to `dist/`
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
 - `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet
