@@ -5,7 +5,9 @@ owencmcgrath.com). The site owner does not hand-write code; assume the next
 reader is also a coding agent. Keep changes small, verify with a build **and
 in a web browser with `ardia`** (see Testing / verification), and
 do not refactor this file's conventions without updating it. Issues are
-likewise written for agents (see Filing GitHub issues).
+likewise written for agents (see Filing GitHub issues). **Always create a
+new branch for each issue/feature/unit of work before editing — never work
+on `main`** (see Branch per unit of work below).
 
 ## What this is
 
@@ -132,10 +134,25 @@ tracking epic and check them off there after merge (see below). Update the
 issue body or comments as findings change — never leave stale instructions
 behind for the next agent.
 
-## Working with multiple sessions — one worktree per session (default)
+## Branch per unit of work — mandatory (one worktree per session)
 
-**Default pattern: one session = one worktree = one branch = one
-issue/PR.** Never run two agents/sessions in the same checkout folder:
+**Every issue/feature/unit of work gets its own new branch, created
+before any edit: one session = one worktree = one branch = one
+issue/PR.** Branch from a freshly fetched `origin/main`, name it
+`<type>/<slug>` (e.g. `docs/branch-per-unit-of-work`), and land it as a
+PR to `main`. Never commit to `main`, never reuse another issue's
+branch, never pile unrelated units of work onto one branch, and never
+open a PR from `main`. This applies even to solo, small, or docs-only
+changes and to features with no GitHub issue yet (slug from the feature
+name) — "it's a quick fix" is not an exception.
+
+If you find yourself on `main` (or on another issue's branch) before
+editing, stop and create the branch first. The usual path is a separate
+worktree (below); if this checkout is exclusively yours and no other
+session/worktree is active in it, `git checkout -b <type>/<slug>` in
+place is enough — and if you already made edits on `main`, that same
+command carries the uncommitted changes onto the new branch before you
+commit. Never run two agents/sessions in the same checkout folder:
 sessions in one folder share HEAD, the index, uncommitted changes, and
 generated output (`dist/`, `writings/`), so a branch switch, stash, or
 build in one silently changes the other's work. A git worktree is a
@@ -154,8 +171,8 @@ npm ci   # once per worktree; node_modules is not shared
 Branch: `<type>/<slug>` matching commit-prefix style (e.g.
 `perf/dist-and-gsap` for epic #6 sub-issue #8). A tracking-epic branch
 (e.g. `chore/codebase-improvement-backlog` for #6) is a marker only —
-sessions do not all commit to it; each sub-issue gets its own branch/PR
-to `main` and is checked off on the epic after merge.
+never do the actual work on it; each sub-issue gets its own new
+branch/PR to `main` and is checked off on the epic after merge.
 
 Rules while a worktree is active:
 
@@ -386,17 +403,21 @@ preserve the guards).
 
 ## Definition of done for a code change
 
-1. `npm run check` passes (syntax).
-2. `npm run build` passes; diff `dist/writings/**` against a previous
+1. The work was done on a new branch created for this single
+   issue/feature/unit of work (see Branch per unit of work) — not on
+   `main` and not on another issue's branch — and the PR/`main` history
+   shows no direct commits to `main` for it.
+2. `npm run check` passes (syntax).
+3. `npm run build` passes; diff `dist/writings/**` against a previous
    build (saved `dist/` copy or a clean worktree — not `git stash` while
    other worktrees are active; the stash is shared across worktrees) to
    confirm only intended generated changes.
-3. The change is tested in a web browser with `ardia` per Testing /
+4. The change is tested in a web browser with `ardia` per Testing /
    verification above: the affected page/flow is exercised, no uncaught
    errors, and the rendered result inspected. If Ardia testing was not
    possible, the change is explicitly reported as unverified.
-4. New public runtime files are added to `build.js` `publicPaths`;
+5. New public runtime files are added to `build.js` `publicPaths`;
    new standalone responsive images to `build-images.js` `RESPONSIVE_IMAGES`.
-5. If you changed a duplicated string (bio, CSP, credit, domain), you
+6. If you changed a duplicated string (bio, CSP, credit, domain), you
    changed **every** copy listed under Gotchas.
-6. This file updated if you changed workflows, file roles, or conventions.
+7. This file updated if you changed workflows, file roles, or conventions.
