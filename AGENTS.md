@@ -37,8 +37,13 @@ worth of runtime behavior:
 No tests and no linter exist. `npm run build` + eyeballing the diff of
 generated output is **not** sufficient verification on its own: every change
 must also be tested in a web browser with `ardia` (see Testing / verification
-below). CI (`.github/workflows/validate.yml`) runs `npm ci && npm run build`
-on push/PR to `main`. Node 20 (see `.nvmrc`).
+below). CI (`.github/workflows/validate.yml`) runs `npm ci`, `npm run check`,
+and `npm run build` on push/PR to `main`. Its `build` job (status check
+`build site / build`) is a **required check** in the "Require CI" ruleset
+protecting `main`: direct pushes/deletions are blocked and a PR cannot merge
+until that check passes on the latest `main`-based head (admins included, no
+bypass actors). If you rename the workflow/job, update the ruleset's required
+context to match or the gate silently stops applying. Node 20 (see `.nvmrc`).
 
 ## Testing / verification — Ardia required
 
