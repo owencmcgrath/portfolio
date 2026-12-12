@@ -15,3 +15,5 @@ content/**/*-*.avif
 node_modules/
 /dist/
 .lighthouseci/
+test-results/
+playwright-report/

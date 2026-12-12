@@ -1,0 +1,50 @@
+name: Scorecard
+
+# Weekly OpenSSF Scorecard (branch protection, pinned deps, code review,
+# license, dangerous workflows, token permissions...). Informational
+# only: this workflow's checks are not required to merge — the
+# merge-blocking gate is the `build` job in validate.yml.
+on:
+  schedule:
+    - cron: "31 5 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scorecard:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      id-token: write
+    steps:
+      - name: check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: run scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: upload sarif to code scanning
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
+        with:
+          sarif_file: scorecard.sarif
+
+      - name: upload scorecard results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scorecard-results
+          path: scorecard.sarif
+          retention-days: 30

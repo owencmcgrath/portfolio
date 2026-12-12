@@ -30,13 +30,16 @@ worth of runtime behavior:
 | `npm run build` | Full production build → `dist/` (what Vercel runs) |
 | `npm run build:pages` | `node build.js` only: regenerate `writings/` + local `sitemap.xml` in the source tree for preview |
 | `npm run smoke:dist` | `node scripts/smoke-dist.js`: serve `dist/` (needs a prior `npm run build`) and assert pages/fragments/assets/anchors/sitemap resolve; add `--external` to also fetch off-site links |
+| `npm run lint` | ESLint over all JS + Stylelint correctness rules over `styles/**/*.css` (configs: `eslint.config.js`, `.stylelintrc.cjs`) |
+| `npm run test:e2e` | Playwright browser tests (`e2e/`, Chromium) against `dist/` — pill/month/preview/narration flows; needs prior `npm run build` + one-time `npx playwright install chromium` |
 | `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
 | `npm run narration` | `node scripts/build-narration.js`: generate missing/stale article narration MP3s via Speechify (needs `SPEECHIFY_API_KEY`, env or gitignored `.env`); `--dry-run` prints the extraction/chunking plan |
 | `npm run check` | Syntax-check every JS file (`node --check`) |
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
-No unit-test suite exists (CI smoke/HTML/Lighthouse checks below are not a
-substitute for the Ardia pass). `npm run build` + eyeballing the diff of
+No unit-test suite exists (Playwright browser tests in `e2e/` plus the CI
+smoke/HTML/Lighthouse checks below are not a substitute for the Ardia pass).
+`npm run build` + eyeballing the diff of
 generated output is **not** sufficient verification on its own: every change
 must also be tested in a web browser with `ardia` (see Testing / verification
 below). CI (`.github/workflows/validate.yml`) runs on push/PR to `main`
@@ -48,7 +51,15 @@ exactly the home page + published posts), `html-validate` on the generated
 pages (`.htmlvalidate.js`), and Lighthouse budgets (`.lighthouserc.cjs`,
 URLs derived from the manifest). The scheduled run additionally runs the
 smoke test with `--external` (off-site links; common bot-block statuses are
-warnings). Its `build` job (status check context
+warnings). PR runs additionally fail on moderate+ vulnerable dependency
+changes (dependency-review-action) and every run lints JS/CSS
+(`npm run lint`), lints the workflows themselves (actionlint, pinned
+binary verified by checksum), and runs the Playwright browser tests
+against `dist/`. A separate weekly Scorecard workflow
+(`.github/workflows/scorecard.yml`) publishes OpenSSF scorecard results —
+informational only, **not** a required check. All GitHub Actions are
+pinned to full-length commit SHAs with version comments (the repo
+requires pinning; Dependabot bumps SHA + comment together). Its `build` job (status check context
 `build` — the check-run/job name, *not* `build site / build`) is a
 **required check** in the "Require CI" ruleset
 protecting `main`: direct pushes/deletions are blocked and a PR cannot merge
@@ -249,7 +260,12 @@ Source files:
 - `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
 - `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
 - `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
-- `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check)
+- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis`/`gsap` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
+- `playwright.config.js` + `e2e/site.spec.js` — browser tests driving the real flows (pill/month switching, preview open/minimize/restore/close, `?openPost` deep link, standalone footnotes/narration/back-link) against `dist/` on an ephemeral python server; add new JS files (incl. specs) to the `check` script list
+- `.github/workflows/scorecard.yml` — weekly OpenSSF Scorecard (SARIF to code scanning + published results), informational only, not a required check
+- `.github/pull_request_template.md` — PR checklist mirroring the Definition of done below
+- `LICENSE` — MIT (portfolio code may be reused with attribution)
+- `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check; for SHA-pinned actions it bumps SHA + version comment together)
 - `build.js` — post-page + sitemap generator, production copy to `dist/`
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
 - `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet

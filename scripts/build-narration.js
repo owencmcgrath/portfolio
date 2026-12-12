@@ -104,9 +104,9 @@ function decodeEntities(text) {
 // read last.
 function extractText(html, title) {
   const paragraphs = stripLeadingComment(html)
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<sup[\s\S]*?<\/sup>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ")
+    .replace(/<sup\b[^>]*>[\s\S]*?<\/sup\s*>/gi, " ")
     .replace(/<div[^>]*\bclass="[^"]*\bbook-isbn\b[^"]*"[\s\S]*?<\/div>/gi, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|h[1-6]|li|blockquote|div|pre|ol|ul)>/gi, "\n")
