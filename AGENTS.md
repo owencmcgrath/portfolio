@@ -2,8 +2,10 @@
 
 Agent guide for this repo (static personal portfolio for Owen McGrath,
 owencmcgrath.com). The site owner does not hand-write code; assume the next
-reader is also a coding agent. Keep changes small, verify with a build, and
-do not refactor this file's conventions without updating it.
+reader is also a coding agent. Keep changes small, verify with a build **and
+in a web browser with `ardia`** (see Testing / verification), and
+do not refactor this file's conventions without updating it. Issues are
+likewise written for agents (see Filing GitHub issues).
 
 ## What this is
 
@@ -31,8 +33,104 @@ worth of runtime behavior:
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
 No tests and no linter exist. `npm run build` + eyeballing the diff of
-generated output is the verification story. CI (`.github/workflows/validate.yml`)
-runs `npm ci && npm run build` on push/PR to `main`. Node 20 (see `.nvmrc`).
+generated output is **not** sufficient verification on its own: every change
+must also be tested in a web browser with `ardia` (see Testing / verification
+below). CI (`.github/workflows/validate.yml`) runs `npm ci && npm run build`
+on push/PR to `main`. Node 20 (see `.nvmrc`).
+
+## Testing / verification — Ardia required
+
+**Everything must be tested with `ardia` in a web browser. No exceptions.**
+A passing `npm run build`, a clean `dist/` diff, `curl`, or reading the code
+never counts as verification on its own — do not report a change as done
+until you have driven the affected page/flow in a real browser via Ardia
+and confirmed it behaves as intended.
+
+After the build steps in the Definition of done:
+
+1. Serve the site locally (`npm run build:pages` first, then `npm run serve`;
+   use a distinct port such as `python3 -m http.server 8001` when port 8000
+   is already in use by another session/worktree).
+2. Load the affected page with Ardia, e.g.
+   `ardia browse open http://localhost:8000/ --read`
+   (for a post: `http://localhost:8000/writings/<YYYY-MM>/<file>.html`).
+3. Exercise the actual user flow the change touches — not just page load:
+   pill-nav click/drag, month switching, opening/minimizing a preview,
+   narration play/pause, a standalone post page and its back-link, etc.,
+   using `ardia browse` (`click`, `fill`, `batch`, `script`, …). When shared
+   CSS/JS/template code changes, check **both** the home page/preview and a
+   standalone post page.
+4. Confirm there are no uncaught browser errors
+   (`ardia browse errors --uncaught`) and, for any visual/layout change,
+   inspect the rendered result in Ardia (snapshot/`read`, and `screenshot`
+   when layout matters) rather than trusting the stylesheet diff.
+5. If Ardia is unreachable (e.g. exit 2) or a flow cannot be exercised,
+   say so explicitly and leave the change marked unverified — never
+   silently substitute a build pass, `curl`, a headless fetch, or eyeballing
+   generated output for browser testing.
+
+## Filing GitHub issues — written for agents
+
+**Every GitHub issue in this repo is written to be picked up and implemented
+by a coding agent that has never seen this conversation.** The site owner
+does not hand-write code; coding agents do. Assume the reader has only the
+issue body, this repo, and this file — no chat context, and no follow-up
+questions to the owner to fill gaps. A vague or context-dependent issue
+("fix the preview thing", "as discussed") is unfinished: do not file it.
+Search open issues first and update/comment on an existing one rather than
+filing a duplicate.
+
+**Gathering the information with `ardia` is a must.** Before filing,
+reproduce or inspect the problem in a real browser with Ardia (per Testing /
+verification above) and paste the concrete evidence into the issue: the
+URL/environment, the Ardia steps taken (`open`, `click`, `batch`, …), the
+observed result (snapshot/`read` excerpt, `errors --uncaught` output,
+`screenshot` for visual problems), and the expected/desired result. Never
+file from code reading, `curl`, or a guess alone. Distinguish observed facts
+from hypotheses and label guesses as hypotheses — the next agent must not
+treat them as established. If Ardia cannot reach or exercise the thing,
+say so in the issue and mark it unverified instead of presenting a guess as
+a finding. No secrets, tokens, or private data in issue bodies or
+screenshots. Even for build-pipeline issues, gather the user-visible effect
+in the browser via Ardia where one exists.
+
+Use this template for every issue (keep the headings; write "N/A" with a
+reason rather than deleting a section the picking-up agent needs):
+
+```markdown
+## Summary
+<What is wrong or desired, and why it matters, in 1–3 plain sentences.>
+
+## Evidence (gathered with Ardia)
+- Page/URL and environment: <e.g. http://localhost:8000/, production URL>
+- Steps taken in Ardia: <exact actions another agent can repeat>
+- Observed (actual): <snapshot/read excerpt, console errors, screenshot>
+- Expected/desired: <what should happen instead>
+
+## Scope
+- Files touched: <source files only, per the File map below>
+- Must not touch: <generated files, unrelated subsystems>
+- Out of scope: <explicit non-goals>
+
+## Implementation notes
+- Relevant code: <file paths + symbols/section banners in AGENTS.md/code;
+  avoid line numbers, which go stale>
+- Constraints/hypotheses: <hard-won quirks, unverified guesses so labelled>
+- Dependencies/order: Blocked by #N · Blocks #N · Part of epic #N
+  <parallel-safe only if "Files touched" is disjoint from siblings,
+  otherwise sequential — see the worktree section below>
+
+## Acceptance criteria
+- [ ] <What to open/click in Ardia and what must be seen to pass>
+- [ ] `npm run check` and `npm run build` pass; `dist/` diff shows only
+      intended generated changes
+```
+
+Keep each issue to one worktree / one branch / one PR and small enough to
+verify in a single Ardia pass; split larger work into sub-issues under a
+tracking epic and check them off there after merge (see below). Update the
+issue body or comments as findings change — never leave stale instructions
+behind for the next agent.
 
 ## Working with multiple sessions — one worktree per session (default)
 
@@ -293,8 +391,12 @@ preserve the guards).
    build (saved `dist/` copy or a clean worktree — not `git stash` while
    other worktrees are active; the stash is shared across worktrees) to
    confirm only intended generated changes.
-3. New public runtime files are added to `build.js` `publicPaths`;
+3. The change is tested in a web browser with `ardia` per Testing /
+   verification above: the affected page/flow is exercised, no uncaught
+   errors, and the rendered result inspected. If Ardia testing was not
+   possible, the change is explicitly reported as unverified.
+4. New public runtime files are added to `build.js` `publicPaths`;
    new standalone responsive images to `build-images.js` `RESPONSIVE_IMAGES`.
-4. If you changed a duplicated string (bio, CSP, credit, domain), you
+5. If you changed a duplicated string (bio, CSP, credit, domain), you
    changed **every** copy listed under Gotchas.
-5. This file updated if you changed workflows, file roles, or conventions.
+6. This file updated if you changed workflows, file roles, or conventions.
