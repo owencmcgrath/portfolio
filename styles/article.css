@@ -1,0 +1,209 @@
+/*
+ * styles/article.css — shared long-form article typography.
+ *
+ * Single source for article styles in both contexts: standalone
+ * post pages (.post-body, see blogs.css) and the home-page preview
+ * overlay (.preview-body, see styles.css). Loaded after tokens.css
+ * and before the page stylesheet in both index.html and
+ * post-template.html; page stylesheets keep only their
+ * container/chrome rules (preview padding, post container, …).
+ *
+ * The one intentional difference between contexts — base size —
+ * is parameterised below. The article credit size is unified here
+ * at 15px (the standalone value; previews previously used 14px).
+ */
+
+.post-body {
+    --article-font-size: 19px;
+    --article-line-height: 1.65;
+}
+
+.preview-body {
+    --article-font-size: 17px;
+    --article-line-height: 1.6;
+}
+
+.post-body,
+.preview-body {
+    color: var(--fg);
+    font-size: var(--article-font-size);
+    line-height: var(--article-line-height);
+}
+
+.post-body p,
+.preview-body p {
+    margin: 0 0 24px;
+}
+.post-body p:last-child,
+.preview-body p:last-child {
+    margin-bottom: 0;
+}
+
+.post-body h1,
+.preview-body h1,
+.post-body h2,
+.preview-body h2,
+.post-body h3,
+.preview-body h3 {
+    color: var(--heading);
+    font-weight: 700;
+    margin: 40px 0 16px;
+    line-height: 1.3;
+}
+.post-body h1,
+.preview-body h1 {
+    font-size: 30px;
+}
+.post-body h2,
+.preview-body h2 {
+    font-size: 25px;
+}
+.post-body h3,
+.preview-body h3 {
+    font-size: 21px;
+}
+
+.post-body a,
+.preview-body a {
+    position: relative;
+    color: var(--heading);
+    text-decoration: none;
+    font-weight: 500;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    transition:
+        background-size 0.3s ease,
+        color 0.2s ease;
+}
+.post-body a:hover,
+.preview-body a:hover {
+    color: var(--muted);
+    background-size: 100% 1px;
+}
+.post-body sup a,
+.post-body sup a:hover,
+.preview-body sup a,
+.preview-body sup a:hover {
+    background-image: none;
+}
+
+.post-body ul,
+.preview-body ul,
+.post-body ol,
+.preview-body ol {
+    margin: 0 0 24px;
+    padding-left: 24px;
+}
+.post-body li,
+.preview-body li {
+    margin-bottom: 8px;
+    line-height: 1.6;
+}
+.post-body li:last-child,
+.preview-body li:last-child {
+    margin-bottom: 0;
+}
+
+.post-body blockquote,
+.preview-body blockquote {
+    margin: 32px 0;
+    padding-left: 20px;
+    border-left: 2px solid var(--border-strong);
+    color: var(--muted);
+    font-style: italic;
+}
+
+.post-body code,
+.preview-body code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--surface-1);
+    border: 0.5px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+.post-body pre,
+.preview-body pre {
+    background: var(--surface-1);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    overflow-x: auto;
+    margin: 0 0 24px;
+}
+.post-body pre code,
+.preview-body pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.post-body img,
+.preview-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+    margin: 8px 0 24px;
+    display: block;
+}
+
+.post-body hr,
+.preview-body hr {
+    border: none;
+    border-top: 0.5px solid var(--border);
+    margin: 40px 0;
+}
+
+.post-body canvas,
+.preview-body canvas {
+    max-width: 100%;
+    margin: 8px 0 24px;
+}
+
+/* Standalone articles drop to the preview base size on narrow screens. */
+@media screen and (max-width: 720px) {
+    .post-body {
+        --article-font-size: 17px;
+    }
+}
+
+/* --- footnotes --- */
+.post-body sup a,
+.preview-body sup a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.7em;
+    font-weight: 600;
+    padding: 0 2px;
+}
+.post-body sup a:hover,
+.preview-body sup a:hover {
+    color: var(--heading);
+}
+.post-body ol.footnotes,
+.preview-body ol.footnotes {
+    margin-top: 24px;
+    padding-top: 8px;
+    font-size: 14px;
+    color: var(--muted);
+}
+.post-body ol.footnotes li,
+.preview-body ol.footnotes li {
+    margin-bottom: 10px;
+}
+
+/* --- article credit --- */
+.post-body p.article-credit,
+.preview-body p.article-credit {
+    margin: 56px 0 0;
+    padding-top: 24px;
+    border-top: 0.5px solid var(--border);
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--muted);
+}

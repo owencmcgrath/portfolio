@@ -1,0 +1,209 @@
+# AGENTS.md — read this first
+
+Agent guide for this repo (static personal portfolio for Owen McGrath,
+owencmcgrath.com). The site owner does not hand-write code; assume the next
+reader is also a coding agent. Keep changes small, verify with a build, and
+do not refactor this file's conventions without updating it.
+
+## What this is
+
+Plain HTML/CSS/JS. No framework, no bundler, no TypeScript. Three pages
+worth of runtime behavior:
+
+1. **Home** (`index.html`) — About / Writing pill-nav tabs, writing list
+   grouped by month, and an Arc-style article preview overlay with
+   minimize-to-dock tabs.
+2. **Standalone post pages** — generated at build time from
+   `post-template.html` + fragments in `content/`, served from
+   `writings/<YYYY-MM>/<file>.html`.
+3. **Build pipeline** — Node scripts that generate OG images, responsive
+   AVIF derivatives, post pages, and `sitemap.xml` into `dist/`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Full production build → `dist/` (what Vercel runs) |
+| `npm run build:pages` | `node build.js` only: regenerate `writings/` + local `sitemap.xml` in the source tree for preview |
+| `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
+| `npm run check` | Syntax-check every JS file (`node --check`) |
+| `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
+
+No tests and no linter exist. `npm run build` + eyeballing the diff of
+generated output is the verification story. CI (`.github/workflows/validate.yml`)
+runs `npm ci && npm run build` on push/PR to `main`. Node 20 (see `.nvmrc`).
+
+## File map — source vs generated (critical)
+
+**Edit only the SOURCE files.** These look editable but are generated —
+never hand-edit them:
+
+| Generated (do not edit) | Produced by | Source of truth |
+|---|---|---|
+| `writings/<YYYY-MM>/*.html` | `build.js` | `content/<YYYY-MM>/*.html` + `post-template.html` + `scripts/writings-manifest.js` |
+| `sitemap.xml` (root and `dist/`) | `build.js` | manifest |
+| `dist/**` | `npm run build` | everything else |
+| `images/*-<300\|600\|900>w.avif`, `content/**/*-<that>.avif/.webp` | `scripts/build-images.js` | the unsuffixed source image |
+| `images/og-portfolio.jpg`, `content/<folder>/<base>.og.jpg` | `scripts/build-og.js` | manifest titles (`.og.jpg` files are generated **but tracked in git** — leave them tracked; just never hand-edit, rebuild instead) |
+
+Source files:
+
+- `index.html` — home page (meta/OG/JSON-LD are hand-written here; see gotchas)
+- `post-template.html` — post page template with `{{PLACEHOLDER}}` tokens
+- `content/<YYYY-MM>/*.html` — article body **fragments** (see "Adding a post")
+- `scripts/writings-manifest.js` — post registry: title/date/excerpt/draft/order/pinned (schema documented at top of file)
+- `scripts/script.js` — **all** home-page behavior in one 1,100-line file (see below)
+- `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis + GSAP); **not** a build script despite living in `scripts/`
+- `scripts/build-og.js`, `scripts/build-images.js` — build steps (see pipeline)
+- `build.js` — post-page + sitemap generator, production copy to `dist/`
+- `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
+- `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet
+- `styles/styles.css` — home page + preview overlay chrome + dock + month nav
+- `styles/blogs.css` — standalone post-page container/back-link (article typography is in `article.css`)
+- `vercel.json` — deploy config (headers only; build/output settings at top)
+- `images/` — site images; `favicon.svg`, `robots.txt`, `owen-mcgrath-resume.pdf` at root
+
+## Build pipeline (order matters)
+
+`npm run build` = `build-og.js` → `build-images.js` → `build.js --production`
+
+1. **build-og.js** writes `images/og-portfolio.jpg` (home card) and
+   `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`).
+   A hand-made `<base>.og.{png,jpg,jpeg,webp}` that is **not** the generated
+   `.og.jpg` is preserved unless `--force`. Note `build.js`'s
+   `findOgImage()` prefers `.png` first — a stale handmade `.png` shadows
+   the generated `.og.jpg`.
+2. **build-images.js** generates `-300w/-600w/-900w.avif` derivatives for
+   (a) the manual allowlist `RESPONSIVE_IMAGES` (currently just the
+   headshot — add an entry when a standalone `images/` file gets a
+   `srcset`), and (b) **every** source image auto-discovered under
+   `content/`. Skips `*.og.*` and existing `*-<n>w` derivatives. Skips
+   upscaling and up-to-date outputs (mtime check).
+3. **build.js** — non-production: writes pages to `writings/` in-tree.
+   Production (`--production`): wipes `dist/`, copies only `publicPaths`
+   (edit that list when adding a new public file!), filters out `content/`
+   HTML fragments, then writes generated pages to `dist/writings/` **and**
+   copies each fragment to `dist/content/<folder>/<file>` (the preview
+   overlay fetches fragments at runtime — this copy is load-bearing).
+   Always writes `sitemap.xml` to the output dir.
+
+## Adding a post (the common task)
+
+1. Create `content/<YYYY-MM>/<slug>.html` where `<YYYY-MM>` is the
+   publication month folder (e.g. `2026-12`) and `<slug>` is lowercase
+   kebab-case. The file is a **fragment**: no `<html>/<head>/<body>`, no
+   `<h1>` title (the template/preview supply it). Just body markup:
+   `<p>`, `<h2>`, `<a>`, footnotes as `<sup><a href="#fn1" id="fnref1">`
+   plus `<ol class="footnotes"><li id="fn1">…`, etc. (copy an existing
+   post). A leading `<!-- comment -->` is stripped by the preview.
+2. Images: drop them in the same folder. Any raster image there is
+   auto-discovered by build-images.js for `srcset`
+   (`<name>-300w.avif` etc.) — reference the **unsuffixed source** in
+   `src` and the suffixed derivatives in `srcset`. OG covers are separate
+   (step 4).
+3. Register in `scripts/writings-manifest.js` under the matching
+   `folder` (create the month object if needed): `file` (exact filename),
+   `title`, `date` (`MM-DD-YYYY`, drives sort + `datePublished`),
+   `excerpt` (list view + meta description + JSON-LD — required), optional
+   `draft: true` (hides everywhere, skipped by build; leave `false`/omit
+   to publish), `pinned: true`, `order: <n>`. Manifest array order does
+   **not** matter — the runtime sorts months newest-first by folder and
+   posts by pinned → order → newest date.
+4. OG image: optional. Omit it and `build-og.js` generates
+   `<slug>.og.jpg` from the title on next build. To hand-supply one,
+   save `<slug>.og.{png,jpg,webp}` in the folder.
+5. Post-specific CSS/JS is allowed inline: `<style>`/`<script>` inside the
+   fragment (see `what-i-read-in-2026.html` for the ISBN copy-button
+   pattern). Caveats: inline `<script>` in previews is re-executed by
+   `runScriptsIn()` in script.js; inline `<style>` applies page-wide.
+6. Run `npm run build`. Commit: fragment, manifest change, and the
+   generated `<slug>.og.jpg` (+ any source images). Do **not** commit
+   `writings/`, `dist/`, `sitemap.xml`, or `*-<n>w` derivatives (gitignored).
+
+## scripts/script.js — the monolith (handle with care)
+
+One file, five subsystems, shared module-level state, several forward
+references that only work because calls happen after definitions
+(e.g. `transitioning`, `reduceMotion`). **Do not move code between
+subsystems or rename state without reading the whole file.** There are no
+tests; a careless edit breaks interactions silently. Section banners in
+the file mark the areas:
+
+1. **Writing data** — `loadWritings()`, `sortEntries()`, `fetchPostBody()`
+   (fetches `content/<folder>/<file>`, cached in `postBodyCache` Map,
+   strips leading comment).
+2. **Month list + nav** — `renderMonth()`, `transitionToMonth()`,
+   wheel/touch month switching (`goToMonth`), right-rail month nav.
+3. **Preview overlay** — sessions Map keyed `<folder>/<file>`, open/close/
+   minimize, dock tabs (`addPreviewTab`, drag reorder `attachTabReorder`),
+   sessionStorage persistence (`previewStorageKey`), per-preview Lenis.
+4. **Pill nav** — click + drag/flick physics (`flickVelocity`,
+   `placePill`), two-finger & trackpad-horizontal swipe (`switchPill`).
+5. **Boot** — `months = loadWritings()`, restore tabs, `?openPost=<folder>:<file>`
+   deep link (used by post pages' back-link), pill placement on load/resize.
+
+DOM contract: element IDs/classes in `index.html` (`#pill-nav`, `#about-view`,
+`#writing-view`, `#writing-content`, `#month-nav`, `#preview-overlay`,
+`#preview-dock`, stoplights `#preview-red/-yellow/-green`, `#preview-path`)
+and CSS class hooks are load-bearing — script.js queries them at top level,
+so renaming an ID breaks the whole page. Globals assumed: `writingsManifest`
+(loaded before script.js) and `Lenis` (CDN; guarded with `typeof` checks —
+preserve the guards).
+
+## Gotchas / invariants
+
+- **Article styles have a single source**: long-form typography (incl.
+  footnotes and the article credit) lives in `styles/article.css` with
+  combined `.post-body …, .preview-body …` selectors, loaded after
+  `tokens.css` and before the page stylesheet in both `index.html` and
+  `post-template.html`. Change article typography there only. Per-context
+  differences are `--article-font-size`/`--article-line-height` (standalone
+  19px/1.65, dropping to 17px at ≤720px; preview 17px/1.6); preview padding
+  stays in the `.preview-body` chrome block in `styles.css`, and the post
+  container/back-link stays in `blogs.css`. The new file needs no
+  `build.js` change — `publicPaths` already copies the whole `styles/` dir.
+- **Bio strings are duplicated in `index.html`**: description/jobTitle/
+  og/twitter/JSON-LD repeat the same sentences ~5 times. Update all.
+- **CSP meta tag** is duplicated verbatim in `index.html` and
+  `post-template.html` (plus security headers in `vercel.json`). Change
+  all three deliberately; `script-src` allowlists the CDNs (jsDelivr,
+  Vercel insights) — new external scripts need CSP changes.
+- **Domain** `https://www.owencmcgrath.com` is hardcoded in `build.js`
+  (`DOMAIN`) and throughout `index.html` meta/canonical/JSON-LD. Keep in sync.
+- **Cordelia article credit** is appended in two places that must match:
+  `ARTICLE_CREDIT_HTML` in script.js (previews) and the hardcoded
+  `<p class="article-credit">` in `post-template.html` (standalone pages).
+- Every outbound link opens in a new tab (`target=_blank rel=noopener`),
+  applied at runtime by `openLinksInNewTab()` (home) and smooth-scroll.js
+  (posts); in-page `#anchors` are exempt. Don't remove.
+- `vercel.json` `outputDirectory: dist`, `buildCommand: npm run build` —
+  Vercel never serves the source tree. Local `node build.js` output
+  (`writings/`) exists only for preview.
+- `package.json` has no bundler step: browsers load these exact files.
+  `scripts/writings-manifest.js` doubles as browser global + CommonJS
+  module (`if (typeof module !== "undefined")…`) — keep that shim.
+- Favicon: `favicon.svg` at root, referenced relatively from both pages
+  (`favicon.svg` vs `../../favicon.svg`).
+
+## Style conventions
+
+- No formatter/linter is enforced, but match surrounding code:
+  2-space indent in JS/JSON, 4-space in HTML/CSS (see `.editorconfig`).
+- JS build scripts are CommonJS (`require`, `__dirname`); browser scripts
+  are plain classic scripts (no modules/imports — CSP `script-src 'self'`).
+- Comments in this repo explain *why* (browser quirks, race conditions).
+  Preserve them when editing; they encode hard-won fixes (pill placement
+  double-rAF, native anchor drag cancel, Lenis double-smoothing, …).
+- Commit style: conventional-ish prefixes from git history
+  (`feat(nav):`, `fix(writing):`, `fix(links):`).
+
+## Definition of done for a code change
+
+1. `npm run check` passes (syntax).
+2. `npm run build` passes; diff `dist/writings/**` against
+   `git stash`/previous build to confirm only intended generated changes.
+3. New public runtime files are added to `build.js` `publicPaths`;
+   new standalone responsive images to `build-images.js` `RESPONSIVE_IMAGES`.
+4. If you changed a duplicated string (bio, CSP, credit, domain), you
+   changed **every** copy listed under Gotchas.
+5. This file updated if you changed workflows, file roles, or conventions.
