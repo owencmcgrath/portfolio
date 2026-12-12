@@ -750,6 +750,23 @@ function movePill(link) {
   pillBg.style.transform = "translateX(" + (link.offsetLeft - 6) + "px)";
 }
 
+// Position the pill with no animation. Re-enabling the transition on a
+// single rAF is racy: the callback can run before the browser has painted
+// the un-animated style, so the width/transform change gets animated from
+// the pill's initial 0-width state instead (seen in Safari on load as a
+// half-width pill). Force a reflow to commit the placement, then wait two
+// frames so at least one paint happens before transitions return.
+function placePill(link) {
+  pillBg.style.transition = "none";
+  movePill(link);
+  void pillBg.offsetWidth;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      pillBg.style.transition = "";
+    }),
+  );
+}
+
 function showView(item) {
   const target = item === "writing" ? writingView : aboutView;
   const other = item === "writing" ? aboutView : writingView;
@@ -1011,8 +1028,13 @@ if (openPostParam) {
 }
 
 // The deferred script can position the pill without waiting for images.
-pillBg.style.transition = "none";
-movePill(nav.querySelector("a.active"));
-requestAnimationFrame(() => {
-  pillBg.style.transition = "";
-});
+// Re-place it once loading settles (and on resize) so a measurement taken
+// before fonts/layout stabilize corrects itself instead of staying wrong.
+placePill(nav.querySelector("a.active"));
+window.addEventListener("load", () =>
+  placePill(nav.querySelector("a.active")),
+);
+document.fonts?.ready.then(() => placePill(nav.querySelector("a.active")));
+window.addEventListener("resize", () =>
+  placePill(nav.querySelector("a.active")),
+);

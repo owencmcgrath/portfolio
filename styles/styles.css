@@ -131,9 +131,10 @@ nav a {
     font-weight: 400;
     border: 0.5px solid transparent;
     cursor: pointer;
-    transition:
-        color 0.2s ease,
-        font-weight 0.2s ease;
+    /* No font-weight transition: the active weight must apply instantly,
+       or the pill gets measured mid-transition and settles a few px
+       narrower than the link once the weight finishes changing. */
+    transition: color 0.2s ease;
 }
 nav a.active {
     color: var(--heading);
