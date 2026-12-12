@@ -34,13 +34,28 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
-function escapeJsonLd(str) {
-  return String(str)
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, "\\n")
-    .replace(/\r/g, "\\r")
-    .replace(/\t/g, "\\t");
+function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage }) {
+  // JSON.stringify does the escaping. Do NOT pre-escape strings first:
+  // that double-escapes quotes/backslashes in the emitted JSON-LD.
+  // The </script guard prevents a title/excerpt containing "</script>"
+  // from terminating the inline <script> block in post-template.html.
+  const json = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: title,
+    description,
+    image: ogImage,
+    datePublished: datePublishedIso,
+    dateModified: datePublishedIso,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    author: { "@id": PERSON_ID },
+    publisher: {
+      "@type": "Person",
+      "@id": PERSON_ID,
+      name: "Owen McGrath",
+    },
+  });
+  return json.replace(/<\//g, "<\\/");
 }
 
 function postDateToIso(mmddyyyy) {
@@ -68,30 +83,6 @@ function findOgImage(folder, file) {
   return null;
 }
 
-function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage }) {
-  const image = escapeJsonLd(ogImage);
-  const headline = escapeJsonLd(title);
-  const desc = escapeJsonLd(description);
-  const urlEsc = escapeJsonLd(url);
-  const datePub = escapeJsonLd(datePublishedIso);
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    "headline": headline,
-    "description": desc,
-    "image": image,
-    "datePublished": datePub,
-    "dateModified": datePub,
-    "mainEntityOfPage": { "@type": "WebPage", "@id": urlEsc },
-    "author": { "@id": PERSON_ID },
-    "publisher": {
-      "@type": "Person",
-      "@id": PERSON_ID,
-      "name": "Owen McGrath",
-    },
-  });
-}
-
 if (production) {
   fs.rmSync(OUTPUT, { recursive: true, force: true });
   fs.mkdirSync(OUTPUT, { recursive: true });
@@ -102,10 +93,10 @@ if (production) {
     "favicon.svg",
     "robots.txt",
     "owen-mcgrath-resume.pdf",
-    "smooth-scroll.js",
     "images",
     "styles",
     "scripts/script.js",
+    "scripts/smooth-scroll.js",
     "scripts/writings-manifest.js",
     "content",
   ];

@@ -1,13 +1,19 @@
 {
+  "name": "owen-mcgrath-portfolio",
+  "version": "1.0.0",
   "private": true,
+  "description": "Static portfolio site for Owen McGrath (owencmcgrath.com). See AGENTS.md.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "og": "node scripts/build-og.js",
-    "build": "node scripts/build-og.js && node scripts/build-images.js && node build.js --production"
+    "build:pages": "node build.js",
+    "build": "node scripts/build-og.js && node scripts/build-images.js && node build.js --production",
+    "check": "node --check build.js && node --check scripts/script.js && node --check scripts/smooth-scroll.js && node --check scripts/writings-manifest.js && node --check scripts/build-og.js && node --check scripts/build-images.js",
+    "serve": "python3 -m http.server 8000"
   },
   "dependencies": {
     "sharp": "^0.35.4"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2"
   }
 }

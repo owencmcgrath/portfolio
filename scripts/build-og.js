@@ -148,10 +148,7 @@ async function postCards() {
         console.log(`skip ${path.relative(ROOT, existing)} (hand-made asset)`);
         continue;
       }
-      if (fs.existsSync(out) && !FORCE) {
-        // regenerate only if input title changed is hard to detect; always
-        // rewrite our own .og.jpg so title edits propagate on rebuild.
-      }
+      // Always rewrite our own generated .og.jpg so title edits propagate.
       await sharp(baseSvg())
         .composite([{ input: Buffer.from(postTextSvg(post.title)), left: 0, top: 0 }])
         .jpeg({ quality: 82, mozjpeg: true })

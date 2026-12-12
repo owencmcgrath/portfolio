@@ -1,0 +1,23 @@
+# Match the indentation already used in each file type so agent edits
+# don't reformat whole files. JS/JSON: 2 spaces. HTML/CSS: 4 spaces.
+root = true
+
+[*]
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.js]
+indent_style = space
+indent_size = 2
+
+[*.json]
+indent_style = space
+indent_size = 2
+
+[*.{html,css}]
+indent_style = space
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false

@@ -1,3 +1,20 @@
+// scripts/script.js — ALL home-page behavior in one classic script.
+// Loaded (deferred) after writings-manifest.js; assumes globals
+// `writingsManifest` and optionally `Lenis` (CDN, typeof-guarded).
+// See AGENTS.md "scripts/script.js" before editing — subsystems share
+// module-level state and some references are forward-only.
+//
+// Map (in file order):
+//   1. Writing data ....... loadWritings/sortEntries/fetchPostBody
+//   2. Month nav .......... buildMonthNav + right-rail click handler
+//   3. Preview overlay .... sessions, open/close/minimize, dock tabs,
+//                           drag-reorder, sessionStorage, preview Lenis
+//   4. Post links ......... prefetch + click-to-preview delegation
+//   5. Month list ......... renderMonth/transitionToMonth, wheel/touch paging
+//   6. Pill nav ........... movePill/placePill, drag+flick physics,
+//                           two-finger/trackpad swipe (switchPill)
+//   7. Boot ............... loadWritings(), restore tabs, ?openPost= link
+
 const nav = document.getElementById("pill-nav");
 const pillBg = nav.querySelector(".pill-bg");
 const aboutView = document.getElementById("about-view");
@@ -13,6 +30,8 @@ const previewRed = document.getElementById("preview-red");
 const previewYellow = document.getElementById("preview-yellow");
 const previewGreen = document.getElementById("preview-green");
 const previewPath = document.getElementById("preview-path");
+
+// --- 1. writing data: manifest → sorted months, fragment fetching ---
 
 let months = [];
 
@@ -101,6 +120,8 @@ function fetchPostBody(entry) {
   return postBodyCache.get(url);
 }
 
+// --- 2. month nav (right rail on desktop, bottom rail on mobile) ---
+
 let monthIndex = 0;
 const sidebarMonthCount = 6;
 
@@ -137,6 +158,8 @@ monthNav.addEventListener("click", (e) => {
   const direction = targetIndex > monthIndex ? "down" : "up";
   transitionToMonth(targetIndex, direction);
 });
+
+// --- 3. preview overlay: sessions, stoplights, minimize dock ---
 
 const previewSessions = new Map();
 let activePreview = null;
@@ -593,6 +616,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && previewOpen) closePreview();
 });
 
+// --- 4. post links: hover/focus prefetch, click opens preview ---
+
 function entryForPostLink(link) {
   const idx = parseInt(link.dataset.entryIndex, 10);
   return months[monthIndex]?.entries[idx];
@@ -616,6 +641,8 @@ writingContent.addEventListener("click", (e) => {
   const entry = entryForPostLink(link);
   if (entry) openPreview(entry, link);
 });
+
+// --- 5. month list rendering + slide transitions + wheel/touch paging ---
 
 function buildMonthHtml() {
   const month = months[monthIndex];
@@ -758,6 +785,8 @@ window.addEventListener(
   },
   { passive: true },
 );
+
+// --- 6. pill nav: placement, click, drag/flick, swipe ---
 
 function movePill(link) {
   pillBg.style.width = link.offsetWidth + "px";
@@ -1073,6 +1102,8 @@ window.addEventListener(
   },
   { passive: true },
 );
+
+// --- 7. boot: load data, restore dock tabs, ?openPost= deep link ---
 
 months = loadWritings();
 restorePreviewTabs();

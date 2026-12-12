@@ -1,3 +1,10 @@
+// scripts/smooth-scroll.js — RUNTIME script for standalone post pages
+// (loaded by post-template.html), NOT a build script. Sets up Lenis
+// smooth scrolling driven by GSAP's ticker, routes in-page anchors
+// through Lenis, and forces outbound links into new tabs. All three
+// libraries (gsap, ScrollTrigger, Lenis) are CDN globals, typeof-guarded
+// below. See AGENTS.md.
+
 document.addEventListener("DOMContentLoaded", () => {
     // Every link that leaves the page opens a new tab. Runs before the
     // reduced-motion/library bail-outs below so it always applies;
