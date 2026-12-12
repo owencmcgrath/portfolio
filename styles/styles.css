@@ -614,6 +614,16 @@ h1 {
     display: none; /* Chrome, Safari, Opera */
 }
 
+/* The preview always starts with the article <h1> (script.js), so the
+   container's top padding already gives the title its spacing below the
+   toolbar divider. Drop the shared article.css h1 top margin for that
+   first heading only — otherwise the two stack (~80px desktop, ~64px
+   mobile). Mid-article headings keep the shared margin, and standalone
+   pages (blogs.css, no styles.css) are unaffected. */
+.preview-body > h1:first-child {
+    margin-top: 0;
+}
+
 /* Narration toggle: floats in the card's bottom-right corner, outside
    the scrolling .preview-body so it stays put while reading. Its look
    lives in styles/narration.css; this is positioning only. */
