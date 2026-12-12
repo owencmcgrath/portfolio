@@ -12,10 +12,18 @@
 // generated at build time by scripts/build-narration.js (Speechify
 // API; the key never reaches the browser). While playing, the
 // waveform bars are driven by a WebAudio analyser on the actual
-// audio signal. scripts/script.js calls window.resetNarrationUI()
-// (typeof-guarded, like Lenis) whenever a preview is shown, which
-// also stops any playing narration, so a newly opened article
-// starts idle.
+// audio signal. The engine also emits a bubbling `narration:state`
+// event ({ state, articleKey, currentTime }) on every state change
+// — play, pause, natural end/error, programmatic stop — so
+// scripts/script.js can keep per-preview-session playback state
+// (and the dock-tab speaker icon) in sync without polling.
+// scripts/script.js drives the stoplight semantics through
+// typeof-guarded globals (like Lenis): resetNarrationUI() stops
+// outright to idle, pauseNarration() pauses keeping the position
+// (green stoplight), and restoreNarration(button, time) re-shows
+// that button paused at a saved time without playing. A preview
+// minimized to the dock keeps playing untouched; a newly opened
+// different article still starts idle via resetNarrationUI().
 
 const NARRATION_LABELS = {
     idle: "Listen to article",
@@ -75,6 +83,11 @@ if (document.readyState === "loading") {
 let narrationAudio = null;
 let narrationSrc = null;
 let narrationButton = null;
+// The articleKey narrationSrc belongs to, captured when playback
+// starts. script.js re-stamps the shared preview button with the
+// next article's key before showing it, so the button's dataset
+// cannot be trusted to say which article a state event refers to.
+let narrationKey = null;
 
 function narrationSrcFor(button) {
     if (button.dataset.narrationSrc) return button.dataset.narrationSrc;
@@ -84,7 +97,11 @@ function narrationSrcFor(button) {
     return `content/${folder}/${file.replace(/\.[^.]+$/, "")}.narration.mp3`;
 }
 
-function stopNarration() {
+// Halt playback and rewind to zero, without emitting. Callers
+// decide whether the halt is a state change worth broadcasting:
+// stopNarration only reports a halt that interrupted playback
+// (see below), while a natural end/error always reports idle.
+function haltNarration() {
     stopNarrationWaveform();
     if (narrationAudio) {
         narrationAudio.pause();
@@ -94,12 +111,51 @@ function stopNarration() {
     narrationButton = null;
 }
 
+function emitNarrationState(state, currentTime) {
+    const target =
+        narrationButton ||
+        document.querySelector("[data-narration-toggle]") ||
+        document;
+    target.dispatchEvent(
+        new CustomEvent("narration:state", {
+            bubbles: true,
+            detail: {
+                state,
+                articleKey: narrationKey,
+                // Explicitly supplied when the element's own
+                // currentTime does not reflect the reported place
+                // yet (a seek queued on loadedmetadata).
+                currentTime:
+                    currentTime ??
+                    (narrationAudio ? narrationAudio.currentTime : 0),
+            },
+        }),
+    );
+}
+
+function stopNarration() {
+    // A halt that interrupted playback (e.g. resetNarrationUI when
+    // another preview is shown) must clear that article's saved
+    // state. A halt while merely paused-at-a-place must NOT emit:
+    // the paused session keeps its place in script.js even though
+    // the shared element is rewound here, and resuming it later
+    // re-seeks via restoreNarration().
+    const wasPlaying = Boolean(narrationAudio && !narrationAudio.paused);
+    haltNarration();
+    if (wasPlaying) emitNarrationState("idle");
+}
+
+function finishNarration() {
+    haltNarration();
+    emitNarrationState("idle");
+}
+
 function ensureNarrationAudio() {
     if (narrationAudio) return narrationAudio;
     narrationAudio = new Audio();
     narrationAudio.preload = "auto";
-    narrationAudio.addEventListener("ended", stopNarration);
-    narrationAudio.addEventListener("error", stopNarration);
+    narrationAudio.addEventListener("ended", finishNarration);
+    narrationAudio.addEventListener("error", finishNarration);
     return narrationAudio;
 }
 
@@ -192,14 +248,21 @@ document.addEventListener("narration:toggle", (event) => {
             audio.currentTime = 0;
         }
         narrationButton = button;
+        narrationKey = button.dataset.articleKey || null;
+        emitNarrationState("playing");
         // A missing/unplayable MP3 (e.g. not generated yet) falls back
         // to the idle play face instead of a stuck waveform.
         audio.play().catch(() => {
-            if (narrationButton === button) stopNarration();
+            if (narrationButton === button) {
+                stopNarration();
+                emitNarrationState("idle");
+            }
         });
         startNarrationWaveform(button);
     } else {
         audio.pause();
+        stopNarrationWaveform();
+        emitNarrationState(audio.currentTime > 0 ? "paused" : "idle");
     }
 });
 
@@ -208,4 +271,57 @@ window.resetNarrationUI = function resetNarrationUI() {
     document
         .querySelectorAll("[data-narration-toggle]")
         .forEach((button) => setNarrationState(button, "idle"));
+};
+
+// Pause without rewinding (green stoplight). The button flips to
+// its paused face and the emitted narration:state carries the
+// current position, which script.js saves on the preview session.
+window.pauseNarration = function pauseNarration() {
+    stopNarrationWaveform();
+    if (narrationAudio) narrationAudio.pause();
+    const state =
+        narrationAudio && narrationAudio.currentTime > 0 ? "paused" : "idle";
+    if (narrationButton) setNarrationState(narrationButton, state);
+    emitNarrationState(state);
+};
+
+// Show `button` (already stamped with its article's key/src by
+// script.js) paused at a saved position, without playing. Used
+// when a preview whose narration was paused at a place — by the
+// green stoplight, or while minimized — is shown again, possibly
+// after other articles' narration moved the shared element on.
+window.restoreNarration = function restoreNarration(button, startTime) {
+    if (!button) return;
+    const src = narrationSrcFor(button);
+    if (!src) return;
+    const audio = ensureNarrationAudio();
+    const key = button.dataset.articleKey || null;
+    // Switching away from an article that is still playing stops
+    // it and clears its session (stopNarration emits its idle);
+    // a merely paused article keeps its saved place untouched.
+    if (key !== narrationKey) stopNarration();
+    narrationButton = button;
+    narrationKey = key;
+    if (narrationSrc !== src) {
+        audio.src = src;
+        narrationSrc = src;
+    }
+    const time =
+        Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
+    stopNarrationWaveform();
+    if (time > 0) {
+        if (audio.readyState >= 1) {
+            audio.currentTime = time;
+        } else {
+            // Seeking before metadata loads is unreliable; apply
+            // the seek as soon as the new source is ready.
+            const seek = () => {
+                audio.currentTime = time;
+                audio.removeEventListener("loadedmetadata", seek);
+            };
+            audio.addEventListener("loadedmetadata", seek);
+        }
+    }
+    setNarrationState(button, time > 0 ? "paused" : "idle");
+    emitNarrationState(time > 0 ? "paused" : "idle", time);
 };
