@@ -1,4 +1,14 @@
 document.addEventListener("DOMContentLoaded", () => {
+    // Every link that leaves the page opens a new tab. Runs before the
+    // reduced-motion/library bail-outs below so it always applies;
+    // in-page anchors (footnotes) are exempt.
+    document
+        .querySelectorAll('a[href]:not([href^="#"])')
+        .forEach((link) => {
+            link.target = "_blank";
+            link.rel = "noopener";
+        });
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         return;
     }

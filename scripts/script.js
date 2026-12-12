@@ -72,7 +72,17 @@ function loadWritings() {
     .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
-const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink">Cordelia</a>, my favorite text editor.</p>`;
+const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p>`;
+
+// Every link that leaves the page opens a new tab, so following one never
+// replaces the portfolio tab. In-page anchors (pill nav, footnotes) are
+// exempt: they don't navigate anywhere.
+function openLinksInNewTab(container) {
+  container.querySelectorAll('a[href]:not([href^="#"])').forEach((link) => {
+    link.target = "_blank";
+    link.rel = "noopener";
+  });
+}
 
 const postBodyCache = new Map();
 
@@ -256,6 +266,7 @@ function discardPreview(session) {
 function showLoadedPreview(session) {
   if (!session.pendingHtml) return;
   session.body.innerHTML = session.pendingHtml;
+  openLinksInNewTab(session.body);
   session.pendingHtml = null;
   runScriptsIn(session.body);
   session.body.scrollTop = session.scrollTop;
@@ -328,7 +339,7 @@ async function openPreview(entry, opener = document.activeElement, options = {})
     session.pendingHtml = `<h1>${entry.title}</h1>${html}${ARTICLE_CREDIT_HTML}`;
   } catch {
     if (previewSessions.get(key) !== session) return;
-    session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;
+    session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}" target="_blank" rel="noopener">Open it instead</a>.</p>`;
   }
   if (activePreview === session && previewOpen) showLoadedPreview(session);
 }
@@ -571,7 +582,7 @@ previewRed.addEventListener("click", closePreview);
 previewYellow.addEventListener("click", minimizePreview);
 previewGreen.addEventListener("click", () => {
   const href = previewGreen.dataset.href;
-  if (href) window.location.href = href;
+  if (href) window.open(href, "_blank");
 });
 previewOverlay.addEventListener("click", (e) => {
   if (e.target !== previewOverlay) return;
@@ -612,7 +623,7 @@ function buildMonthHtml() {
     .map(
       (entry, i) => `
                     <li>
-                        <a href="writings/${entry.folder}/${entry.filename}" class="post-link" data-entry-index="${i}">${entry.title}</a>
+                        <a href="writings/${entry.folder}/${entry.filename}" target="_blank" rel="noopener" class="post-link" data-entry-index="${i}">${entry.title}</a>
                         <span class="date">${entry.date}</span>
                         <p class="excerpt">${entry.excerpt}</p>
                     </li>`,
