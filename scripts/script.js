@@ -184,6 +184,62 @@ let previewOpen = false;
 let previewRestoreAnimations = [];
 const previewStorageKey = "portfolio-preview-tabs";
 
+// A narration place paused via the green stoplight must also
+// survive the plain-click case, which now navigates this same tab
+// to the standalone page: keep {key: {time, scrollTop}} in
+// sessionStorage (next to the dock-tab storage) and re-apply it
+// when that article's preview is opened again, e.g. through the
+// standalone page's ?openPost back-link. Only paused places are
+// stored; a playing session has no place worth restoring after a
+// reload and comes back paused at its last emittable time.
+const narrationPlaceStorageKey = "portfolio-narration-places";
+let narrationPlaces = {};
+try {
+  const savedPlaces = JSON.parse(
+    sessionStorage.getItem(narrationPlaceStorageKey),
+  );
+  if (savedPlaces && typeof savedPlaces === "object" && !Array.isArray(savedPlaces)) {
+    narrationPlaces = savedPlaces;
+  }
+} catch {
+  // Narration places are a nicety; previews work without storage.
+}
+
+function saveNarrationPlaces() {
+  try {
+    sessionStorage.setItem(
+      narrationPlaceStorageKey,
+      JSON.stringify(narrationPlaces),
+    );
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+function narrationPlaceFor(key) {
+  const place = narrationPlaces[key];
+  if (!place || !Number.isFinite(place.time) || place.time <= 0) return null;
+  return {
+    time: place.time,
+    scrollTop:
+      Number.isFinite(place.scrollTop) && place.scrollTop >= 0
+        ? place.scrollTop
+        : 0,
+  };
+}
+
+function persistNarrationPlace(session) {
+  if (session.narrationTime > 0) {
+    narrationPlaces[session.key] = {
+      time: session.narrationTime,
+      scrollTop: session.scrollTop || 0,
+    };
+  } else {
+    delete narrationPlaces[session.key];
+  }
+  saveNarrationPlaces();
+}
+
 function savePreviewTabs() {
   try {
     const sessionsByTab = new Map([...previewSessions.values()]
@@ -210,7 +266,14 @@ function restorePreviewTabs() {
       const scrollTop = Number.isFinite(item.scrollTop) && item.scrollTop >= 0
         ? item.scrollTop
         : 0;
-      const session = { key: item.key, entry, scrollTop };
+      const place = narrationPlaceFor(item.key);
+      const session = {
+        key: item.key,
+        entry,
+        scrollTop: place ? place.scrollTop : scrollTop,
+        narrationState: place ? "paused" : "idle",
+        narrationTime: place ? place.time : 0,
+      };
       previewSessions.set(session.key, session);
       addPreviewTab(session);
     }
@@ -221,6 +284,7 @@ function restorePreviewTabs() {
 
 window.addEventListener("pagehide", () => {
   if (activePreview) activePreview.scrollTop = activePreview.body.scrollTop;
+  if (activePreview) persistNarrationPlace(activePreview);
   savePreviewTabs();
 });
 
@@ -294,7 +358,72 @@ function removePreviewTab(session) {
   previewDock.hidden = !previewDock.children.length;
 }
 
+// Reflect a session's narration state on its dock tab: the
+// speaker icon (and the restore button's aria-label, so the state
+// is not icon-only) shows only while that session is playing.
+function syncPreviewTabNarration(session) {
+  const tab = session.tab;
+  if (!tab) return;
+  const playing = session.narrationState === "playing";
+  tab.classList.toggle("narration-playing", playing);
+  tab
+    .querySelector(".preview-tab-restore")
+    ?.setAttribute(
+      "aria-label",
+      playing
+        ? `Restore ${session.entry.title} (narration playing)`
+        : `Restore ${session.entry.title}`,
+    );
+}
+
+// Keep per-session narration state in step with the shared engine.
+// narration.js emits narration:state for play/pause/end/error and
+// for the programmatic pause/stop below, always carrying the
+// articleKey the state belongs to (the preview button is shared
+// and re-stamped, so the engine tracks the key itself).
+document.addEventListener("narration:state", (event) => {
+  const { state, articleKey, currentTime } = event.detail || {};
+  if (!articleKey) return;
+  const session = previewSessions.get(articleKey);
+  if (!session) return;
+  if (state === "playing" || state === "paused") {
+    session.narrationState = state;
+    if (Number.isFinite(currentTime) && currentTime >= 0) {
+      session.narrationTime = currentTime;
+    }
+  } else {
+    session.narrationState = "idle";
+    session.narrationTime = 0;
+  }
+  persistNarrationPlace(session);
+  syncPreviewTabNarration(session);
+});
+
+// Red-close semantics: stop outright and forget the place, so
+// reopening the article starts idle. resetNarrationUI emits idle
+// for a playing article (clearing it via the listener above) but
+// not for a merely paused one, so clear the session here either
+// way. typeof-guarded like Lenis: previews work without narration.js.
+function stopPreviewNarration(session) {
+  session.narrationState = "idle";
+  session.narrationTime = 0;
+  delete narrationPlaces[session.key];
+  saveNarrationPlaces();
+  syncPreviewTabNarration(session);
+  if (typeof resetNarrationUI === "function") resetNarrationUI();
+}
+
 function discardPreview(session) {
+  // Discarding a minimized tab that is playing must not leave
+  // orphan audio playing with no visible control.
+  if (session.narrationState === "playing") {
+    stopPreviewNarration(session);
+  } else {
+    session.narrationState = "idle";
+    session.narrationTime = 0;
+    delete narrationPlaces[session.key];
+    saveNarrationPlaces();
+  }
   previewSessions.delete(session.key);
   removePreviewTab(session);
   destroyPreviewLenis(session);
@@ -334,13 +463,32 @@ function showPreview(session, { animate = true } = {}) {
   previewGreen.dataset.href = path;
   previewPath.textContent = path;
   previewPath.title = path;
-  // A newly shown article starts narration from its idle "Listen"
-  // state; resetNarrationUI lives in narration.js (loaded before this
-  // file), typeof-guarded like Lenis so a missing script can't break
-  // previews.
+  // Narration state belongs to the session, not the shared button:
+  // a minimized session restored while playing keeps playing (and
+  // keeps its waveform face) untouched; a session paused at a
+  // place (green stoplight, or paused then minimized) is re-shown
+  // paused at that time; any other showing — a newly opened
+  // article above all — starts from the idle "Listen" state.
+  // resetNarrationUI/restoreNarration live in narration.js (loaded
+  // before this file), typeof-guarded like Lenis so a missing
+  // script can't break previews.
   previewNarration.dataset.articleKey = session.key;
   previewNarration.dataset.narrationSrc = `content/${session.entry.folder}/${session.entry.filename.replace(/\.[^.]+$/, "")}.narration.mp3`;
-  if (typeof resetNarrationUI === "function") resetNarrationUI();
+  if (session.narrationState === "playing") {
+    // Leave the engine alone. Any intervening showing of another
+    // article would have reset (or restored away from) this
+    // session first, clearing this state via narration:state, so
+    // "playing" here means the shared element is still on this
+    // article's src — resetting would restart it from zero.
+  } else if (
+    session.narrationState === "paused" &&
+    session.narrationTime > 0 &&
+    typeof restoreNarration === "function"
+  ) {
+    restoreNarration(previewNarration, session.narrationTime);
+  } else if (typeof resetNarrationUI === "function") {
+    resetNarrationUI();
+  }
   if (!animate) {
     // Skip the slide-up CSS transition when a WAAPI restore animation takes over.
     previewCard.style.transition = "none";
@@ -374,7 +522,15 @@ async function openPreview(entry, opener = document.activeElement, options = {})
   const body = document.createElement("div");
   body.className = "preview-body";
   body.innerHTML = `<h1>${entry.title}</h1><p class="excerpt">Loading…</p>`;
-  const session = existing ?? { key, entry, scrollTop: 0, tab: null };
+  const place = narrationPlaceFor(key);
+  const session = existing ?? {
+    key,
+    entry,
+    scrollTop: place ? place.scrollTop : 0,
+    tab: null,
+    narrationState: place ? "paused" : "idle",
+    narrationTime: place ? place.time : 0,
+  };
   Object.assign(session, { body, opener, pendingHtml: null });
   previewSessions.set(key, session);
   previewCard.append(body);
@@ -400,9 +556,15 @@ function slidePreviewDown() {
   requestAnimationFrame(() => window.scrollTo(0, 0));
 }
 
-function closePreview() {
+// Every close stops narration except a minimize passing
+// { keepNarration: true }: minimizePreview calls this same path
+// to slide the card down, and a minimized preview must keep
+// playing. Thread the intent through rather than stopping
+// unconditionally here.
+function closePreview({ keepNarration = false } = {}) {
   if (!activePreview) return;
   const session = activePreview;
+  if (!keepNarration) stopPreviewNarration(session);
   if (session.tab) {
     session.scrollTop = session.body.scrollTop;
     savePreviewTabs();
@@ -436,9 +598,16 @@ function minimizePreview() {
   previewCard.style.setProperty("--minimize-scale-x", tab.width / previewCard.offsetWidth);
   previewCard.style.setProperty("--minimize-scale-y", tab.height / previewCard.offsetHeight);
   previewOverlay.classList.add("minimizing");
-  closePreview();
+  closePreview({ keepNarration: true });
   restore.focus({ preventScroll: true });
 }
+
+// Speaker glyph shown on a minimized tab while its narration is
+// playing (SF Symbols-style, drawn on the same 24pt grid approach
+// as the glyphs in styles/narration.css; static string, CSP-safe,
+// no icon font). Decorative only — syncPreviewTabNarration puts
+// the state into the restore button's aria-label as well.
+const PREVIEW_TAB_SPEAKER_ICON = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.4L12 18.4c.5.4 1 .1 1-.6V6.2c0-.7-.5-1-1-.6L7.4 9.5H4Z"/><path d="M15.6 9.3a3.9 3.9 0 0 1 0 5.4M18 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 
 function addPreviewTab(session) {
   const tab = document.createElement("div");
@@ -446,7 +615,14 @@ function addPreviewTab(session) {
   const restore = document.createElement("button");
   restore.type = "button";
   restore.className = "preview-tab-restore";
-  restore.textContent = session.entry.title;
+  const icon = document.createElement("span");
+  icon.className = "preview-tab-narration-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = PREVIEW_TAB_SPEAKER_ICON;
+  const label = document.createElement("span");
+  label.className = "preview-tab-label";
+  label.textContent = session.entry.title;
+  restore.append(icon, label);
   restore.setAttribute("aria-label", `Restore ${session.entry.title}`);
   restore.addEventListener("click", () => {
     const tabBounds = tab.getBoundingClientRect();
@@ -490,6 +666,9 @@ function addPreviewTab(session) {
   session.tab = tab;
   previewDock.append(tab);
   previewDock.hidden = false;
+  // A tab created by minimizing a playing preview shows the
+  // speaker icon from the start, not just on the next state change.
+  syncPreviewTabNarration(session);
   return restore;
 }
 
@@ -625,11 +804,24 @@ previewCard.addEventListener("click", (e) => {
   session.lenis.scrollTo(target);
 });
 
-previewRed.addEventListener("click", closePreview);
+previewRed.addEventListener("click", () => closePreview());
 previewYellow.addEventListener("click", minimizePreview);
 previewGreen.addEventListener("click", (e) => {
   const href = previewGreen.dataset.href;
   if (!href) return;
+  // Pause narration at its place before expanding: the standalone
+  // page must not double up with home-tab audio, and returning to
+  // this preview resumes from the saved time. pauseNarration's
+  // narration:state event saves the time on the session (listener
+  // above); persistNarrationPlace additionally records it (with
+  // the scroll position) in sessionStorage for the plain-click
+  // case below, which navigates this tab away. In the new-tab
+  // case the preview simply stays open here, paused.
+  if (activePreview) {
+    activePreview.scrollTop = activePreview.body.scrollTop;
+    if (typeof pauseNarration === "function") pauseNarration();
+    persistNarrationPlace(activePreview);
+  }
   // Plain click expands the preview to the standalone page in this tab
   // (same-site navigation — see openLinksInNewTab above); a modified or
   // middle click keeps the explicit new-tab behaviour.

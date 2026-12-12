@@ -72,6 +72,55 @@ test("preview opens, minimizes to the dock, restores, and closes", async ({
   expect(errors).toEqual([]);
 });
 
+test("preview narration follows the stoplights", async ({ page }) => {
+  const errors = trackPageErrors(page);
+  await page.goto("/");
+  await page.click('#pill-nav a[data-item="writing"]');
+  await page.getByRole("link", { name: "What I Read in 2026" }).click();
+  const narration = page.locator("#preview-narration");
+  await expect(narration).toHaveAttribute("aria-label", "Listen to article");
+
+  // Yellow (minimize): playback continues while docked, the dock
+  // tab shows the speaker icon, and restoring does not reset it.
+  await narration.click();
+  await expect(narration).toHaveAttribute("aria-pressed", "true");
+  await page.click("#preview-yellow");
+  await expect(page.locator(".preview-tab")).toHaveClass(
+    /narration-playing/
+  );
+  await expect(page.locator(".preview-tab-narration-icon")).toBeVisible();
+  await expect(page.locator(".preview-tab-restore")).toHaveAttribute(
+    "aria-label",
+    /narration playing/
+  );
+  await page.locator(".preview-tab-restore").click();
+  await expect(page.locator("#preview-overlay")).toBeVisible();
+  await expect(narration).toHaveAttribute("aria-pressed", "true");
+
+  // Green (modified click opens a new tab): home-tab narration
+  // pauses in place instead of doubling up with the new tab.
+  // Meta rather than Control: Ctrl+click is a secondary click on
+  // macOS Chromium and never reaches the button's click handler.
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.click("#preview-green", { modifiers: ["Meta"] }),
+  ]);
+  await expect(narration).toHaveAttribute("aria-pressed", "false");
+  await expect(narration).toHaveAttribute("aria-label", "Resume narration");
+  await popup.close();
+
+  // Resuming plays again; red (close) stops and the next open of
+  // the same article starts idle.
+  await narration.click();
+  await expect(narration).toHaveAttribute("aria-pressed", "true");
+  await page.click("#preview-red");
+  await expect(page.locator("#preview-overlay")).toBeHidden();
+  await page.getByRole("link", { name: "What I Read in 2026" }).click();
+  await expect(page.locator("#preview-overlay")).toBeVisible();
+  await expect(narration).toHaveAttribute("aria-label", "Listen to article");
+  expect(errors).toEqual([]);
+});
+
 test("openPost deep link opens the preview on load", async ({ page }) => {
   await page.goto("/?openPost=2026-12:what-i-read-in-2026.html");
   await expect(page.locator("#preview-overlay")).toBeVisible();
