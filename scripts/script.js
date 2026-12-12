@@ -94,11 +94,27 @@ function loadWritings() {
 
 const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p><p class="narration-credit">The text is mine, but the voice is not. The speech is generated using <a href="https://speechify.ai" target="_blank" rel="noopener">Speechify AI</a>.</p>`;
 
-// Every link that leaves the page opens a new tab, so following one never
-// replaces the portfolio tab. In-page anchors (pill nav, footnotes) are
-// exempt: they don't navigate anywhere.
+// Every off-site link opens a new tab, so following one never replaces
+// the portfolio tab. Same-site links and in-page anchors (pill nav,
+// footnotes) are exempt: they don't leave the site. The apex/www pair
+// both count as this site (the canonical domain is www… — see DOMAIN in
+// build.js) whichever host served the page, so a cross-link between
+// posts authored with an absolute own-domain URL stays same-tab even
+// when the apex and www hosts differ.
+const OWN_HOSTS = new Set(["owencmcgrath.com", "www.owencmcgrath.com"]);
+
+function isSameSiteLink(link) {
+  try {
+    const url = new URL(link.href);
+    return url.origin === location.origin || OWN_HOSTS.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function openLinksInNewTab(container) {
   container.querySelectorAll('a[href]:not([href^="#"])').forEach((link) => {
+    if (isSameSiteLink(link)) return;
     link.target = "_blank";
     link.rel = "noopener";
   });
@@ -370,7 +386,7 @@ async function openPreview(entry, opener = document.activeElement, options = {})
     session.pendingHtml = `<h1>${entry.title}</h1>${html}${ARTICLE_CREDIT_HTML}`;
   } catch {
     if (previewSessions.get(key) !== session) return;
-    session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}" target="_blank" rel="noopener">Open it instead</a>.</p>`;
+    session.pendingHtml = `<h1>${entry.title}</h1><p class="excerpt">Couldn't load this post. <a href="writings/${entry.folder}/${entry.filename}">Open it instead</a>.</p>`;
   }
   if (activePreview === session && previewOpen) showLoadedPreview(session);
 }
@@ -653,12 +669,16 @@ writingContent.addEventListener("click", (e) => {
 // --- 5. month list rendering + slide transitions + wheel/touch paging ---
 
 function buildMonthHtml() {
+  // Post links deliberately carry no target="_blank": they're same-site,
+  // plain clicks are intercepted into the preview above, ctrl/cmd/middle
+  // clicks still open a new tab natively, and with JS off the link simply
+  // navigates same-tab to the standalone page.
   const month = months[monthIndex];
   const itemsHtml = month.entries
     .map(
       (entry, i) => `
                     <li>
-                        <a href="writings/${entry.folder}/${entry.filename}" target="_blank" rel="noopener" class="post-link" data-entry-index="${i}">${entry.title}</a>
+                        <a href="writings/${entry.folder}/${entry.filename}" class="post-link" data-entry-index="${i}">${entry.title}</a>
                         <span class="date">${entry.date}</span>
                         <p class="excerpt">${entry.excerpt}</p>
                     </li>`,
