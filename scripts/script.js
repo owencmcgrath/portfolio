@@ -702,6 +702,7 @@ window.addEventListener(
   (e) => {
     if (
       previewOpen ||
+      nav.contains(e.target) ||
       monthNav.contains(e.target) ||
       previewDock.contains(e.target) ||
       e.touches.length !== 1
@@ -805,12 +806,39 @@ nav.addEventListener("click", (e) => {
   activatePill(link);
 });
 
+// Anchors are natively draggable: a real mouse press-drag (which every
+// flick is) starts an HTML5 drag of the link on the first substantial
+// move, firing pointercancel and swallowing the rest of the gesture
+// before pointerup ever fires. Cancel dragstart so the pill owns it.
+nav.addEventListener("dragstart", (e) => e.preventDefault());
+
 // --- pill drag (iOS-style) ---
 const RUBBER = 0.15;
 const DRAG_THRESHOLD = 8;
 const MAX_OVERSHOOT = 10;
+// Release at or above this speed (px/ms, ~300px/s) counts as a flick:
+// the pill switches to the neighbouring tab in the flick's direction
+// even if it never travelled far enough to cross the midpoint. Slower
+// releases fall back to whichever tab the pill centre ended nearest,
+// and a held-still pause decays the velocity to ~0 before release.
+const FLICK_VELOCITY = 0.3;
+const FLICK_WINDOW_MS = 100;
 let dragState = null;
 let suppressClick = false;
+
+// Velocity (px/ms) across the trailing FLICK_WINDOW_MS of pointer
+// samples, ending at the release point. Samples are raw clientX, so
+// rubber-band damping at the edges doesn't shrink a flick's speed.
+function flickVelocity(samples, endX, endT) {
+  if (!samples.length) return 0;
+  let first = samples[samples.length - 1];
+  for (let i = samples.length - 1; i >= 0; i--) {
+    if (endT - samples[i].t > FLICK_WINDOW_MS) break;
+    first = samples[i];
+  }
+  const dt = endT - first.t;
+  return dt > 0 ? (endX - first.x) / dt : 0;
+}
 
 function pillBaseX() {
   const active = nav.querySelector("a.active");
@@ -826,11 +854,26 @@ nav.addEventListener("pointerdown", (e) => {
     baseX: pillBaseX(),
     x: null,
     dragging: false,
+    samples: [{ x: e.clientX, t: e.timeStamp }],
   };
 });
 
 nav.addEventListener("pointermove", (e) => {
   if (!dragState || e.pointerId !== dragState.pointerId) return;
+  // Record every sample (including coalesced ones a fast flick skips
+  // past) so release velocity reflects the whole trailing window.
+  const coalesced =
+    typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+  const events = coalesced.length ? coalesced : [e];
+  for (const ev of events) {
+    dragState.samples.push({ x: ev.clientX, t: ev.timeStamp });
+  }
+  while (
+    dragState.samples.length > 2 &&
+    e.timeStamp - dragState.samples[0].t > FLICK_WINDOW_MS
+  ) {
+    dragState.samples.shift();
+  }
   const dx = e.clientX - dragState.startX;
   if (!dragState.dragging) {
     if (Math.abs(dx) < DRAG_THRESHOLD) return;
@@ -861,28 +904,59 @@ function endDrag(e, cancel) {
   if (!dragState || (e && e.pointerId !== dragState.pointerId)) return;
   const wasDragging = dragState.dragging;
   const x = dragState.x;
+  const velocity =
+    !cancel && e
+      ? flickVelocity(dragState.samples, e.clientX, e.timeStamp)
+      : 0;
+  const flickDx = e ? e.clientX - dragState.startX : 0;
   dragState = null;
-  if (!wasDragging) return;
+
+  const links = Array.from(nav.querySelectorAll("a"));
+  const active = nav.querySelector("a.active");
+  const activeIdx = links.indexOf(active);
+  // A flick goes to the tab in its direction — or stays put when flicked
+  // past the edge tab, springing home instead of rubber-banding outward.
+  const flickTarget =
+    Math.abs(velocity) >= FLICK_VELOCITY
+      ? links[activeIdx + (velocity > 0 ? 1 : -1)] || active
+      : null;
+
+  if (!wasDragging) {
+    // Too quick for a pointermove to register a drag, but fast and far
+    // enough to be a flick: switch now, and swallow the click the
+    // release would otherwise fire on the link under the pointer.
+    if (
+      !cancel &&
+      flickTarget &&
+      flickTarget !== active &&
+      Math.abs(flickDx) >= DRAG_THRESHOLD
+    ) {
+      suppressClick = true;
+      activatePill(flickTarget);
+    }
+    return;
+  }
   suppressClick = true;
   nav.classList.remove("dragging");
   pillBg.style.transition = "";
 
-  const active = nav.querySelector("a.active");
   if (cancel) {
     movePill(active);
     return;
   }
 
-  const pillCenter = x + pillBg.offsetWidth / 2;
-  let best = null;
-  let bestDist = Infinity;
-  nav.querySelectorAll("a").forEach((a) => {
-    const dist = Math.abs(a.offsetLeft + a.offsetWidth / 2 - pillCenter);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = a;
-    }
-  });
+  let best = flickTarget;
+  if (!best) {
+    const pillCenter = x + pillBg.offsetWidth / 2;
+    let bestDist = Infinity;
+    links.forEach((a) => {
+      const dist = Math.abs(a.offsetLeft + a.offsetWidth / 2 - pillCenter);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = a;
+      }
+    });
+  }
 
   if (best && best !== active) {
     active.classList.remove("active");
