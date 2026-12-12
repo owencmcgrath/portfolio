@@ -38,6 +38,16 @@ body {
     color: var(--heading);
 }
 
+/* --- narration toggle, fixed bottom-right (mirror of the fixed
+   back-link above). Look lives in styles/narration.css; this is
+   positioning only. --- */
+body > .narration-toggle {
+    position: fixed;
+    right: calc(24px + env(safe-area-inset-right));
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 10;
+}
+
 /* --- post container --- */
 .post {
     max-width: 700px;
@@ -75,5 +85,9 @@ body {
     .back-link {
         top: 16px;
         left: 16px;
+    }
+    body > .narration-toggle {
+        right: calc(16px + env(safe-area-inset-right));
+        bottom: calc(16px + env(safe-area-inset-bottom));
     }
 }

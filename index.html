@@ -65,6 +65,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         <link rel="icon" type="image/svg+xml" href="favicon.svg" />
         <link rel="stylesheet" href="styles/tokens.css" />
         <link rel="stylesheet" href="styles/article.css" />
+        <link rel="stylesheet" href="styles/narration.css" />
         <link rel="stylesheet" href="styles/styles.css" />
         <script type="application/ld+json">
             {
@@ -217,6 +218,43 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     ></button>
                     <span class="preview-path" id="preview-path"></span>
                 </div>
+                <button
+                    id="preview-narration"
+                    class="narration-toggle"
+                    type="button"
+                    data-narration-toggle
+                    aria-pressed="false"
+                    aria-label="Listen to article"
+                    title="Listen to article"
+                >
+                    <svg
+                        class="narration-icon-play"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                    >
+                        <path
+                            d="M5.9 4.6v14.8c0 1 1.1 1.6 2 1l9.6-7.4c.8-.6.8-1.4 0-2L7.9 3.6c-.9-.5-2 .1-2 1Z"
+                            fill="currentColor"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                    <svg
+                        class="narration-icon-pause"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                        fill="currentColor"
+                    >
+                        <rect x="6.6" y="2.5" width="3.6" height="19" rx="1.8" />
+                        <rect x="13.8" y="2.5" width="3.6" height="19" rx="1.8" />
+                    </svg>
+                    <span class="narration-waveform" aria-hidden="true"
+                        ><i></i><i></i><i></i><i></i><i></i
+                    ></span>
+                </button>
             </div>
         </div>
 
@@ -227,6 +265,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             defer
             src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"
         ></script>
+        <script defer src="scripts/narration.js"></script>
         <script defer src="scripts/script.js"></script>
         <script defer src="/_vercel/insights/script.js"></script>
         <script defer src="/_vercel/speed-insights/script.js"></script>

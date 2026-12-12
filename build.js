@@ -97,6 +97,7 @@ if (production) {
     "styles",
     "scripts/script.js",
     "scripts/smooth-scroll.js",
+    "scripts/narration.js",
     "scripts/writings-manifest.js",
     "content",
   ];
@@ -175,6 +176,8 @@ for (const month of writingsManifest) {
       .join(url)
       .split("{{BACK_HREF}}")
       .join(backHref)
+      .split("{{NARRATION_SRC}}")
+      .join(`../../content/${folder}/${fileBase(post.file)}.narration.mp3`)
       .split("{{OG_IMAGE}}")
       .join(ogImageUrl)
       .split("{{OG_IMAGE_ALT}}")

@@ -6,7 +6,8 @@
  * Sections (in file order):
  *   base/reset, keyframes, top pill nav, main/profile,
  *   profile responsive breakpoints, writing list,
- *   preview overlay (+stoplights), preview dock/tabs,
+ *   preview overlay (+stoplights, narration toggle position),
+ *   preview dock/tabs,
  *   dock/preview responsive tweaks, month nav, reduced motion
  */
 
@@ -461,6 +462,8 @@ h1 {
     transition: background 0.25s ease;
 }
 .preview-card {
+    /* Containing block for the narration toggle's absolute corner. */
+    position: relative;
     outline: none;
     width: 88vw;
     height: 88vh;
@@ -595,6 +598,16 @@ h1 {
 
 .preview-body::-webkit-scrollbar {
     display: none; /* Chrome, Safari, Opera */
+}
+
+/* Narration toggle: floats in the card's bottom-right corner, outside
+   the scrolling .preview-body so it stays put while reading. Its look
+   lives in styles/narration.css; this is positioning only. */
+.preview-card > .narration-toggle {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    z-index: 2;
 }
 
 /* Minimized previews remain available while browsing the site. */
@@ -788,6 +801,10 @@ h1 {
     }
     .preview-body {
         padding: 24px 20px;
+    }
+    .preview-card > .narration-toggle {
+        right: 16px;
+        bottom: 16px;
     }
 }
 

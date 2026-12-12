@@ -8,9 +8,10 @@
   },
   "scripts": {
     "og": "node scripts/build-og.js",
+    "narration": "node scripts/build-narration.js",
     "build:pages": "node build.js",
-    "build": "node scripts/build-og.js && node scripts/build-images.js && node build.js --production",
-    "check": "node --check build.js && node --check scripts/script.js && node --check scripts/smooth-scroll.js && node --check scripts/writings-manifest.js && node --check scripts/build-og.js && node --check scripts/build-images.js",
+    "build": "node scripts/build-og.js && node scripts/build-images.js && node scripts/build-narration.js && node build.js --production",
+    "check": "node --check build.js && node --check scripts/script.js && node --check scripts/smooth-scroll.js && node --check scripts/narration.js && node --check scripts/writings-manifest.js && node --check scripts/build-og.js && node --check scripts/build-images.js && node --check scripts/build-narration.js",
     "serve": "python3 -m http.server 8000"
   },
   "dependencies": {

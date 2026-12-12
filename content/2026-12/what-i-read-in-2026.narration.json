@@ -1,0 +1,9 @@
+{
+  "hash": "e20501faa645e81ab2c4bd0f62b5d74c8465d87c0e3f92814db83241f2f07881",
+  "voice_id": "dorian",
+  "model": "simba-3.5",
+  "output_format": "mp3_24000_64",
+  "characters": 4861,
+  "chunks": 3,
+  "generated_at": "2026-12-12T19:29:47.807Z"
+}

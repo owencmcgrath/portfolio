@@ -30,6 +30,7 @@ const previewRed = document.getElementById("preview-red");
 const previewYellow = document.getElementById("preview-yellow");
 const previewGreen = document.getElementById("preview-green");
 const previewPath = document.getElementById("preview-path");
+const previewNarration = document.getElementById("preview-narration");
 
 // --- 1. writing data: manifest → sorted months, fragment fetching ---
 
@@ -91,7 +92,7 @@ function loadWritings() {
     .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
-const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p>`;
+const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p><p class="narration-credit">The text is mine, but the voice is not. The speech is generated using <a href="https://speechify.ai" target="_blank" rel="noopener">Speechify AI</a>.</p>`;
 
 // Every link that leaves the page opens a new tab, so following one never
 // replaces the portfolio tab. In-page anchors (pill nav, footnotes) are
@@ -317,6 +318,13 @@ function showPreview(session, { animate = true } = {}) {
   previewGreen.dataset.href = path;
   previewPath.textContent = path;
   previewPath.title = path;
+  // A newly shown article starts narration from its idle "Listen"
+  // state; resetNarrationUI lives in narration.js (loaded before this
+  // file), typeof-guarded like Lenis so a missing script can't break
+  // previews.
+  previewNarration.dataset.articleKey = session.key;
+  previewNarration.dataset.narrationSrc = `content/${session.entry.folder}/${session.entry.filename.replace(/\.[^.]+$/, "")}.narration.mp3`;
+  if (typeof resetNarrationUI === "function") resetNarrationUI();
   if (!animate) {
     // Skip the slide-up CSS transition when a WAAPI restore animation takes over.
     previewCard.style.transition = "none";

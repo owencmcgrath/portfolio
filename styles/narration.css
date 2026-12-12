@@ -1,0 +1,192 @@
+/*
+ * styles/narration.css — narration toggle, shared appearance.
+ *
+ * Loaded after tokens.css + article.css and before the page stylesheet
+ * in both index.html (preview overlay) and post-template.html
+ * (standalone posts). This file owns the button itself; each page
+ * stylesheet owns only where it sits (absolute in .preview-card in
+ * styles.css, fixed on the post page in blogs.css).
+ *
+ * One circle, three faces (state carried by aria-pressed, set in
+ * narration.js): a play triangle when idle/paused, an animated
+ * waveform while playing, and a pause glyph while hovering (or
+ * keyboard-focusing) that waveform.
+ *
+ * The look deliberately mirrors the preview dock tabs: frosted glass
+ * (backdrop blur over a translucent gradient), a 0.5px rim, a soft
+ * drop shadow and an inset top highlight, so the button reads as
+ * floating chrome over article text in either colour scheme.
+ */
+
+.narration-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface-2);
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    color: var(--heading);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .narration-toggle {
+        background: linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.8),
+            rgba(255, 255, 255, 0.55)
+        );
+        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        backdrop-filter: blur(18px) saturate(160%);
+    }
+    @media (prefers-color-scheme: dark) {
+        .narration-toggle {
+            background: linear-gradient(
+                135deg,
+                rgba(65, 65, 65, 0.8),
+                rgba(28, 28, 28, 0.68)
+            );
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow:
+                0 8px 24px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+    }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .narration-toggle {
+        background: var(--surface-2);
+        border-color: var(--border-strong);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+@media (hover: hover) {
+    .narration-toggle:hover {
+        transform: translateY(-1px) scale(1.04);
+    }
+}
+.narration-toggle:active {
+    transform: scale(0.96);
+}
+.narration-toggle:focus-visible {
+    outline: 2px solid var(--muted);
+    outline-offset: 2px;
+}
+
+/* --- glyphs: play / pause / waveform ---
+   Drawn SF Symbols-style on a 24pt grid: rounded-corner play triangle
+   (the same-colour stroke + round join softens every vertex), capsule
+   pause bars (rx = half the bar width). Both glyphs' bounding boxes
+   are centred on (12, 12) in the grid and the button flex-centres the
+   svg, so each glyph lands dead-centre in the circle with no optical
+   margin nudges. Pause bars match the play triangle's height. */
+.narration-toggle svg {
+    display: block;
+    flex: none;
+    width: 22px;
+    height: 22px;
+}
+.narration-toggle .narration-icon-pause,
+.narration-toggle .narration-waveform {
+    display: none;
+}
+
+/* Playing: hide play, show the waveform. */
+.narration-toggle[aria-pressed="true"] .narration-icon-play {
+    display: none;
+}
+.narration-toggle[aria-pressed="true"] .narration-waveform {
+    display: flex;
+}
+/* Hovering the waveform (or focusing the button) offers pause. */
+@media (hover: hover) {
+    .narration-toggle[aria-pressed="true"]:hover .narration-waveform {
+        display: none;
+    }
+    .narration-toggle[aria-pressed="true"]:hover .narration-icon-pause {
+        display: block;
+    }
+}
+.narration-toggle[aria-pressed="true"]:focus-visible .narration-waveform {
+    display: none;
+}
+.narration-toggle[aria-pressed="true"]:focus-visible .narration-icon-pause {
+    display: block;
+}
+
+/* --- waveform: five pill-ended bars of staggered heights, bouncing
+   (SF `waveform`-style: fully rounded caps, irregular heights) --- */
+.narration-waveform {
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+}
+.narration-waveform i {
+    display: block;
+    width: 3.5px;
+    border-radius: 999px;
+    background: currentColor;
+    transform-origin: center;
+    animation: narration-wave-bounce 0.8s ease-in-out infinite alternate;
+}
+.narration-waveform i:nth-child(1) {
+    height: 7px;
+    animation-delay: 0s;
+}
+.narration-waveform i:nth-child(2) {
+    height: 13px;
+    animation-delay: 0.18s;
+}
+.narration-waveform i:nth-child(3) {
+    height: 17px;
+    animation-delay: 0.36s;
+}
+.narration-waveform i:nth-child(4) {
+    height: 10px;
+    animation-delay: 0.12s;
+}
+.narration-waveform i:nth-child(5) {
+    height: 14px;
+    animation-delay: 0.27s;
+}
+/* Live (analyser-driven) waveform: inline transforms replace the
+   CSS bounce while .wave-live is set by narration.js. */
+.narration-toggle.wave-live .narration-waveform i {
+    animation: none;
+}
+
+@keyframes narration-wave-bounce {
+    from {
+        transform: scaleY(0.45);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+/* blogs.css has no global reduced-motion reset (styles.css does), so
+   silence this component's own animation/transition here. */
+@media (prefers-reduced-motion: reduce) {
+    .narration-toggle {
+        transition-duration: 0.01ms;
+    }
+    .narration-waveform i {
+        animation: none;
+        transform: scaleY(0.75);
+    }
+}

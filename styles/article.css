@@ -207,3 +207,13 @@
     line-height: 1.6;
     color: var(--muted);
 }
+
+/* Narration credit sits directly under the article credit (same
+   15px muted treatment, tighter spacing, no second rule). */
+.post-body p.narration-credit,
+.preview-body p.narration-credit {
+    margin: 12px 0 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--muted);
+}

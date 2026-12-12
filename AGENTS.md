@@ -26,6 +26,7 @@ worth of runtime behavior:
 | `npm run build` | Full production build → `dist/` (what Vercel runs) |
 | `npm run build:pages` | `node build.js` only: regenerate `writings/` + local `sitemap.xml` in the source tree for preview |
 | `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
+| `npm run narration` | `node scripts/build-narration.js`: generate missing/stale article narration MP3s via Speechify (needs `SPEECHIFY_API_KEY`, env or gitignored `.env`); `--dry-run` prints the extraction/chunking plan |
 | `npm run check` | Syntax-check every JS file (`node --check`) |
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
@@ -100,6 +101,7 @@ never hand-edit them:
 | `dist/**` | `npm run build` | everything else |
 | `images/*-<300\|600\|900>w.avif`, `content/**/*-<that>.avif/.webp` | `scripts/build-images.js` | the unsuffixed source image |
 | `images/og-portfolio.jpg`, `content/<folder>/<base>.og.jpg` | `scripts/build-og.js` | manifest titles (`.og.jpg` files are generated **but tracked in git** — leave them tracked; just never hand-edit, rebuild instead) |
+| `content/<folder>/<base>.narration.mp3` + `.narration.json` sidecar | `scripts/build-narration.js` | fragment text + manifest title via Speechify API (generated **but tracked in git**, like `.og.jpg` — never hand-edit; regenerate with `npm run narration`) |
 
 Source files:
 
@@ -109,18 +111,20 @@ Source files:
 - `scripts/writings-manifest.js` — post registry: title/date/excerpt/draft/order/pinned (schema documented at top of file)
 - `scripts/script.js` — **all** home-page behavior in one 1,100-line file (see below)
 - `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis + GSAP); **not** a build script despite living in `scripts/`
-- `scripts/build-og.js`, `scripts/build-images.js` — build steps (see pipeline)
+- `scripts/narration.js` — runtime narration UI + playback shared by preview + standalone pages; round button flips play (idle/paused) ↔ waveform (playing, pause glyph on hover/focus) via `aria-pressed`, emits a bubbling `narration:toggle` event, and drives one shared `<audio>` element over the build-time MP3s (src stamped per button: `data-narration-src` by script.js/build.js, else derived from `data-article-key`). Exposes `window.resetNarrationUI()` (also stops audio), called (typeof-guarded) by script.js on every `showPreview` so a newly opened article starts idle
+- `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
 - `build.js` — post-page + sitemap generator, production copy to `dist/`
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
 - `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet
 - `styles/styles.css` — home page + preview overlay chrome + dock + month nav
 - `styles/blogs.css` — standalone post-page container/back-link (article typography is in `article.css`)
+- `styles/narration.css` — shared "Listen" button appearance (frosted-glass pill mirroring the preview dock tabs); page stylesheets keep only positioning (absolute bottom-right in `.preview-card` in `styles.css`, fixed bottom-right in `blogs.css`). Loaded tokens → article → narration → page in both `index.html` and `post-template.html`; the whole `styles/` dir is already in `build.js` `publicPaths`, so no build change needed for CSS (JS **is** listed individually — add new runtime scripts there)
 - `vercel.json` — deploy config (headers only; build/output settings at top)
 - `images/` — site images; `favicon.svg`, `robots.txt`, `owen-mcgrath-resume.pdf` at root
 
 ## Build pipeline (order matters)
 
-`npm run build` = `build-og.js` → `build-images.js` → `build.js --production`
+`npm run build` = `build-og.js` → `build-images.js` → `build-narration.js` → `build.js --production`
 
 1. **build-og.js** writes `images/og-portfolio.jpg` (home card) and
    `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`).
@@ -134,7 +138,25 @@ Source files:
    `srcset`), and (b) **every** source image auto-discovered under
    `content/`. Skips `*.og.*` and existing `*-<n>w` derivatives. Skips
    upscaling and up-to-date outputs (mtime check).
-3. **build.js** — non-production: writes pages to `writings/` in-tree.
+3. **build-narration.js** generates `content/<folder>/<base>.narration.mp3`
+   (+ `.narration.json` sidecar) per non-draft post via the Speechify API
+   (`POST /v1/audio/speech`, model `simba-3.5`, voice `dorian`, format
+   `mp3_24000_64` — all env-overridable: `SPEECHIFY_VOICE_ID`,
+   `SPEECHIFY_MODEL`, `SPEECHIFY_OUTPUT_FORMAT`, `SPEECHIFY_API_URL`).
+   Extraction: title + fragment text (script/style, `<sup>` footnote
+   markers, `.book-isbn` widgets, and bare ISBN numbers dropped;
+   footnote bodies read last), chunked to ≤1800 chars
+   (API limit 2000/request), MP3 chunks concatenated via ffmpeg stream
+   copy (raw-concat fallback). Cache: sha256 of text+voice+model+format
+   in the sidecar; unchanged posts are skipped. At runtime the
+   waveform bars are driven by a WebAudio analyser on the playing
+   audio. **The API key is
+   build-time-only** (env or gitignored `.env`, which the script loads
+   itself) — never in browser code. Without a key it warns and skips, so
+   keyless CI reuses the committed MP3s. MP3s ship to `dist/content/…`
+   via the existing non-HTML copy; same-origin audio is allowed by the
+   pages' CSP `default-src 'self'` (no `media-src` needed).
+4. **build.js** — non-production: writes pages to `writings/` in-tree.
    Production (`--production`): wipes `dist/`, copies only `publicPaths`
    (edit that list when adding a new public file!), filters out `content/`
    HTML fragments, then writes generated pages to `dist/writings/` **and**
@@ -166,7 +188,13 @@ Source files:
    posts by pinned → order → newest date.
 4. OG image: optional. Omit it and `build-og.js` generates
    `<slug>.og.jpg` from the title on next build. To hand-supply one,
-   save `<slug>.og.{png,jpg,webp}` in the folder.
+   save `<slug>.og.{png,jpg,webp}` in the folder. Narration works the
+   same way: `npm run build` (or `npm run narration`) generates
+   `<slug>.narration.mp3` + sidecar from the fragment text when the
+   sidecar hash is stale — commit both generated files. Editing a
+   fragment's text beyond whitespace invalidates the hash and
+   regenerates on the next keyed build (a keyless build just warns,
+   and the button falls back to idle if the MP3 is missing).
 5. Post-specific CSS/JS is allowed inline: `<style>`/`<script>` inside the
    fragment (see `what-i-read-in-2026.html` for the ISBN copy-button
    pattern). Caveats: inline `<script>` in previews is re-executed by
@@ -199,7 +227,8 @@ the file mark the areas:
 
 DOM contract: element IDs/classes in `index.html` (`#pill-nav`, `#about-view`,
 `#writing-view`, `#writing-content`, `#month-nav`, `#preview-overlay`,
-`#preview-dock`, stoplights `#preview-red/-yellow/-green`, `#preview-path`)
+`#preview-dock`, stoplights `#preview-red/-yellow/-green`, `#preview-path`,
+`#preview-narration`)
 and CSS class hooks are load-bearing — script.js queries them at top level,
 so renaming an ID breaks the whole page. Globals assumed: `writingsManifest`
 (loaded before script.js) and `Lenis` (CDN; guarded with `typeof` checks —
@@ -225,9 +254,13 @@ preserve the guards).
   Vercel insights) — new external scripts need CSP changes.
 - **Domain** `https://www.owencmcgrath.com` is hardcoded in `build.js`
   (`DOMAIN`) and throughout `index.html` meta/canonical/JSON-LD. Keep in sync.
-- **Cordelia article credit** is appended in two places that must match:
-  `ARTICLE_CREDIT_HTML` in script.js (previews) and the hardcoded
-  `<p class="article-credit">` in `post-template.html` (standalone pages).
+- **Cordelia article credit + Speechify narration credit** are appended
+  in two places that must match: `ARTICLE_CREDIT_HTML` in script.js
+  (previews) and the hardcoded `<p class="article-credit">` /
+  `<p class="narration-credit">` in `post-template.html` (standalone
+  pages). The narration credit discloses the AI voice
+  (speechify.ai) — credits live outside fragments, so narration
+  extraction never reads them aloud.
 - Every outbound link opens in a new tab (`target=_blank rel=noopener`),
   applied at runtime by `openLinksInNewTab()` (home) and smooth-scroll.js
   (posts); in-page `#anchors` are exempt. Don't remove.
