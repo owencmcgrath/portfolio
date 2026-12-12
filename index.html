@@ -105,17 +105,28 @@ and someone whose work I deeply admire. Please check out his work at https://cha
 
         <main>
             <div class="profile view-fade" id="about-view">
-                <img
-                    src="images/headshot-1-600w.avif"
-                    fetchpriority="high"
-                    srcset="
-                        images/headshot-1-300w.avif 300w,
-                        images/headshot-1-600w.avif 600w,
-                        images/headshot-1-900w.avif 900w
-                    "
-                    sizes="(max-width: 480px) 32vw, (max-width: 880px) 40vw, (max-width: 940px) 240px, 300px"
-                    alt="Headshot image of Owen McGrath, smiling in a blue suit"
-                />
+                <picture>
+                    <source
+                        media="(prefers-color-scheme: dark)"
+                        srcset="
+                            images/headshot-dark-300w.avif 300w,
+                            images/headshot-dark-600w.avif 600w,
+                            images/headshot-dark-900w.avif 900w
+                        "
+                        sizes="(max-width: 480px) 32vw, (max-width: 880px) 40vw, (max-width: 940px) 240px, 300px"
+                    />
+                    <img
+                        src="images/headshot-light-600w.avif"
+                        fetchpriority="high"
+                        srcset="
+                            images/headshot-light-300w.avif 300w,
+                            images/headshot-light-600w.avif 600w,
+                            images/headshot-light-900w.avif 900w
+                        "
+                        sizes="(max-width: 480px) 32vw, (max-width: 880px) 40vw, (max-width: 940px) 240px, 300px"
+                        alt="Headshot image of Owen McGrath, smiling in a blue suit"
+                    />
+                </picture>
                 <div class="profile-text">
                     <h1>Owen McGrath</h1>
                     <p class="lede">

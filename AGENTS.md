@@ -134,8 +134,9 @@ Source files:
    the generated `.og.jpg`.
 2. **build-images.js** generates `-300w/-600w/-900w.avif` derivatives for
    (a) the manual allowlist `RESPONSIVE_IMAGES` (currently just the
-   headshot — add an entry when a standalone `images/` file gets a
-   `srcset`), and (b) **every** source image auto-discovered under
+   light + dark about-page headshots — add an entry when a standalone
+   `images/` file gets a `srcset`), and (b) **every** source image
+   auto-discovered under
    `content/`. Skips `*.og.*` and existing `*-<n>w` derivatives. Skips
    upscaling and up-to-date outputs (mtime check).
 3. **build-narration.js** generates `content/<folder>/<base>.narration.mp3`
