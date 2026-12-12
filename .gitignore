@@ -8,6 +8,8 @@ sitemap.xml
 writings/
 images/*-*.webp
 images/*-*.avif
+!images/headshot-light.avif
+!images/headshot-dark.avif
 content/**/*-*.webp
 content/**/*-*.avif
 node_modules/

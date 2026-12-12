@@ -7,7 +7,7 @@
 // Convention: source `images/foo.ext` produces `images/foo-300w.avif`,
 // `images/foo-600w.avif`, `images/foo-900w.avif` alongside it. The "w"
 // suffix is deliberately distinct from ordinary content numbering like
-// "headshot-1.avif" so real source files are never mistaken for
+// "headshot-light.avif" so real source files are never mistaken for
 // already-built derivatives.
 //
 // Run before build.js (npm run build chains both):
@@ -22,13 +22,16 @@ const WIDTHS = [300, 600, 900];
 const SOURCE_EXTS = new Set([".jpg", ".jpeg", ".png", ".avif", ".webp"]);
 
 // Images referenced with <img srcset> outside of post content (e.g. the
-// about-page headshot). Add a path here whenever a new standalone image
+// about-page headshots). Add a path here whenever a new standalone image
 // gets a srcset in index.html or another template. This is a deliberate
 // allowlist, not an auto-discovered directory: images/ also holds
 // meta-tag-only assets (og-portfolio.jpg for og:image/twitter:image) that are
 // referenced as one fixed URL each and must NOT
 // get width derivatives generated for them.
-const RESPONSIVE_IMAGES = ["images/headshot-1.avif"];
+const RESPONSIVE_IMAGES = [
+  "images/headshot-light.avif",
+  "images/headshot-dark.avif",
+];
 
 // content/ is auto-discovered: any image dropped alongside a post's HTML
 // fragment is assumed to be inline post content that may want a srcset.
