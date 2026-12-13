@@ -93,22 +93,22 @@ test("buildWritingListHtml: sort parity with sortEntries, drafts/empty months ex
   assert.match(html, /<h2>February 2026<\/h2>/);
 });
 
-test("findOgImage priority today: .png, then .jpg, .jpeg, .webp (see #15)", () => {
+test("findOgImage: generated .og.jpg wins; hand-made-only falls back .png/.jpeg/.webp (#15)", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ogtest-"));
   const dir = path.join(root, "content", "2026-01");
   fs.mkdirSync(dir, { recursive: true });
   const base = path.join(dir, "pic.og");
-  assert.equal(findOgImage("2026-01", "pic.html", root, "https://example.com"), null);
-  for (const ext of [".webp", ".jpeg", ".jpg", ".png"]) {
-    fs.writeFileSync(base + ext, "x");
-    const found = findOgImage("2026-01", "pic.html", root, "https://example.com");
-    assert.equal(found.url, `https://example.com/content/2026-01/pic.og${ext}`);
-  }
-  fs.rmSync(base + ".png");
-  assert.equal(
-    findOgImage("2026-01", "pic.html", root, "https://example.com").url,
-    "https://example.com/content/2026-01/pic.og.jpg",
-  );
+  const url = () => findOgImage("2026-01", "pic.html", root, "https://example.com")?.url;
+  assert.equal(url(), undefined);
+  fs.writeFileSync(base + ".webp", "x");
+  assert.equal(url(), "https://example.com/content/2026-01/pic.og.webp");
+  fs.writeFileSync(base + ".png", "x");
+  assert.equal(url(), "https://example.com/content/2026-01/pic.og.png");
+  // Generated card beats every hand-made asset (#15 shadow rule).
+  fs.writeFileSync(base + ".jpg", "x");
+  assert.equal(url(), "https://example.com/content/2026-01/pic.og.jpg");
+  fs.rmSync(base + ".jpg");
+  assert.equal(url(), "https://example.com/content/2026-01/pic.og.png");
 });
 
 function tmpRootWithFragment(fragment, extraFiles = {}) {

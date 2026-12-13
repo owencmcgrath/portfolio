@@ -291,11 +291,17 @@ Source files:
 `npm run build` = `build-og.js` → `build-images.js` → `build-narration.js` → `build.js --production`
 
 1. **build-og.js** writes `images/og-portfolio.jpg` (home card) and
-   `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`).
-   A hand-made `<base>.og.{png,jpg,jpeg,webp}` that is **not** the generated
-   `.og.jpg` is preserved unless `--force`. Note `build.js`'s
-   `findOgImage()` prefers `.png` first — a stale handmade `.png` shadows
-   the generated `.og.jpg`.
+   `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`),
+   **write-if-changed**: cards render to buffers and are only written when
+   bytes differ (unchanged cards log `skip (unchanged)` and keep their
+   mtime — tracked `.og.jpg` files no longer churn on every rebuild; a
+   one-time rewrite may still occur when sharp's bytes drift from the
+   committed files). A hand-made `<base>.og.{png,jpeg,webp}` is preserved
+   unless `--force` (generation skips that post). Selection is the
+   inverse trap of before (#15): generated `.og.jpg` **wins** in
+   `findOgImage` (now in `scripts/build-lib.js`); if hand-made assets also
+   exist for the same post the build warns that they are shadowed. To use
+   a hand-made card instead, delete the generated `.og.jpg`.
 2. **build-images.js** generates `-300w/-600w/-900w.avif` derivatives for
    (a) the manual allowlist `RESPONSIVE_IMAGES` (currently just the
    light + dark about-page headshots — add an entry when a standalone

@@ -116,16 +116,29 @@ function fileBase(file) {
 }
 
 function findOgImage(folder, file, root, domain) {
-  const exts = [".png", ".jpg", ".jpeg", ".webp"];
   const base = path.join(root, "content", folder, `${fileBase(file)}.og`);
-  for (const ext of exts) {
+  const urlFor = (ext) => `${domain}/content/${folder}/${fileBase(file)}.og${ext}`;
+  // Generated .og.jpg wins (#15): it is regenerated from the manifest on
+  // every build, so a stale hand-made .og.{png,jpeg,webp} must not shadow
+  // fresh titles. Hand-made assets are still used when no generated card
+  // exists (build-og.js skips generation for those unless --force).
+  const generated = base + ".jpg";
+  if (fs.existsSync(generated)) {
+    const shadowed = [".png", ".jpeg", ".webp"]
+      .map((ext) => base + ext)
+      .filter((p) => fs.existsSync(p))
+      .map((p) => path.relative(root, p));
+    if (shadowed.length > 0) {
+      console.warn(
+        `  warning: hand-made OG asset(s) shadowed by generated ${path.relative(root, generated)}: ${shadowed.join(", ")} — delete them or regenerate with --force to replace the card`,
+      );
+    }
+    return { path: generated, url: urlFor(".jpg"), alt: null };
+  }
+  for (const ext of [".png", ".jpeg", ".webp"]) {
     const candidate = base + ext;
     if (fs.existsSync(candidate)) {
-      return {
-        path: candidate,
-        url: `${domain}/content/${folder}/${fileBase(file)}.og${ext}`,
-        alt: null,
-      };
+      return { path: candidate, url: urlFor(ext), alt: null };
     }
   }
   return null;
