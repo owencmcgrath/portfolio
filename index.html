@@ -95,6 +95,19 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                 "sameAs": ["https://www.linkedin.com/in/owencmcgrath"]
             }
         </script>
+        <noscript>
+            <style>
+                /* No-JS: show the (build-time rendered) writing list stacked
+                   below About; the JS month rail has nothing to drive. */
+                /* !important to beat the global [hidden] rule in styles.css */
+                #writing-view {
+                    display: block !important;
+                }
+                #month-nav {
+                    display: none;
+                }
+            </style>
+        </noscript>
     </head>
     <body>
         <nav id="pill-nav" aria-label="Primary">
@@ -192,7 +205,9 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             </div>
 
             <div class="writing-list view-fade" id="writing-view" hidden>
-                <div id="writing-content"></div>
+                <div id="writing-content">
+                    <!--BUILD:WRITING_LIST-->
+                </div>
             </div>
         </main>
 

@@ -393,7 +393,8 @@ h1 {
     width: 100%;
 }
 
-.writing-list h1 {
+.writing-list h1,
+.writing-list h2 {
     margin-bottom: 28px;
 }
 

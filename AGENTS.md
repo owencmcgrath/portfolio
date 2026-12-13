@@ -327,7 +327,13 @@ Source files:
    `<img src>` fallbacks), then writes generated pages to `dist/writings/` **and**
    copies each fragment to `dist/content/<folder>/<file>` (the preview
    overlay fetches fragments at runtime — this copy is load-bearing).
-   Always writes `sitemap.xml` to the output dir.
+   Production also replaces the `<!--BUILD:WRITING_LIST-->` token in
+   `dist/index.html` with a build-time rendered list of every non-draft
+   post (`buildWritingListHtml`, sort parity with script.js
+   `loadWritings`/`sortEntries` — keep in sync), so posts are linkable
+   with JS off (a `<noscript>` style in `index.html` unhides
+   `#writing-view`); non-production leaves the token and script.js
+   renders as before. Always writes `sitemap.xml` to the output dir.
 
 ## Adding a post (the common task)
 

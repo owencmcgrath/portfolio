@@ -34,6 +34,71 @@ function escapeAttr(str) {
     .replace(/>/g, "&gt;");
 }
 
+// Text-node escaping for build-time rendered markup (#10): titles/excerpts
+// must not be able to break out of their nodes with &, <, >.
+function escapeText(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+// Build-time writing list for dist/index.html (#10): every non-draft post
+// linked without JS (crawlers + no-JS visitors), replaced at runtime by
+// renderMonth() when JS runs. Sort parity with script.js
+// loadWritings()/sortEntries() is load-bearing — pinned first, then order
+// (only when both entries have one), then newest date; months newest-first;
+// drafts and empty months excluded. Keep the two implementations in sync
+// (the #13 unit tests pin this order on both sides).
+function buildWritingListHtml(manifest) {
+  const parseDate = (d) => {
+    const [mm, dd, yyyy] = d.split("-").map(Number);
+    return new Date(Date.UTC(yyyy, mm - 1, dd));
+  };
+  const months = manifest
+    .map(({ folder, posts }) => ({
+      folder,
+      entries: posts
+        .filter((post) => !post.draft)
+        .slice()
+        .sort((a, b) => {
+          if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+          if (a.order != null && b.order != null) return a.order - b.order;
+          if (a.order != null) return -1;
+          if (b.order != null) return 1;
+          return parseDate(b.date) - parseDate(a.date);
+        }),
+    }))
+    .filter(({ entries }) => entries.length > 0)
+    .sort((a, b) => b.folder.localeCompare(a.folder));
+
+  return months
+    .map(({ folder, entries }) => {
+      const [yyyy, mm] = folder.split("-");
+      const label = `${MONTH_NAMES[Number(mm) - 1]} ${yyyy}`;
+      const items = entries
+        .map(
+          (entry, i) => `                    <li>
+                        <a href="${escapeAttr(`writings/${folder}/${entry.file}`)}" class="post-link" data-entry-index="${i}">${escapeText(entry.title)}</a>
+                        <span class="date">${escapeText(entry.date)}</span>
+                        <p class="excerpt">${escapeText(entry.excerpt)}</p>
+                    </li>`,
+        )
+        .join("");
+      return `                <section class="writing-month">
+                    <h2>${label}</h2>
+                    <ul>${items}
+                    </ul>
+                </section>`;
+    })
+    .join("\n");
+}
+
 function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage }) {
   // JSON.stringify does the escaping. Do NOT pre-escape strings first:
   // that double-escapes quotes/backslashes in the emitted JSON-LD.
@@ -222,6 +287,22 @@ if (production) {
       },
     });
   }
+
+  // Render the writing list into dist/index.html at build time (#10) so
+  // every post is linkable without JS. Production only: the in-tree
+  // preview serves the source index.html, where script.js renders the
+  // list and the token is just an (invisible) HTML comment.
+  const indexPath = path.join(OUTPUT, "index.html");
+  const indexHtml = fs.readFileSync(indexPath, "utf8");
+  const token = "<!--BUILD:WRITING_LIST-->";
+  if (!indexHtml.includes(token)) {
+    console.error(`index.html is missing the ${token} token — cannot render writing list`);
+    process.exit(1);
+  }
+  fs.writeFileSync(
+    indexPath,
+    indexHtml.split(token).join(buildWritingListHtml(writingsManifest)),
+  );
 }
 
 let built = 0;
