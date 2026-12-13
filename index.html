@@ -110,14 +110,38 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         </noscript>
     </head>
     <body>
-        <nav id="pill-nav" aria-label="Primary">
+        <nav id="pill-nav" aria-label="Primary" role="tablist">
             <div class="pill-bg"></div>
-            <a class="active" data-item="about" href="#about-view">About</a>
-            <a data-item="writing" href="#writing-view">Writing</a>
+            <a
+                class="active"
+                data-item="about"
+                href="#about-view"
+                role="tab"
+                id="tab-about"
+                aria-selected="true"
+                aria-controls="about-view"
+                tabindex="0"
+                >About</a
+            >
+            <a
+                data-item="writing"
+                href="#writing-view"
+                role="tab"
+                id="tab-writing"
+                aria-selected="false"
+                aria-controls="writing-view"
+                tabindex="-1"
+                >Writing</a
+            >
         </nav>
 
         <main>
-            <div class="profile view-fade" id="about-view">
+            <div
+                class="profile view-fade"
+                id="about-view"
+                role="tabpanel"
+                aria-labelledby="tab-about"
+            >
                 <picture>
                     <source
                         media="(prefers-color-scheme: dark)"
@@ -204,7 +228,13 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                 </div>
             </div>
 
-            <div class="writing-list view-fade" id="writing-view" hidden>
+            <div
+                class="writing-list view-fade"
+                id="writing-view"
+                role="tabpanel"
+                aria-labelledby="tab-writing"
+                hidden
+            >
                 <div id="writing-content">
                     <!--BUILD:WRITING_LIST-->
                 </div>
@@ -221,7 +251,13 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         </nav>
 
         <div class="preview-overlay" id="preview-overlay">
-            <div class="preview-card" tabindex="-1">
+            <div
+                class="preview-card"
+                tabindex="-1"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Article preview"
+            >
                 <div class="preview-toolbar">
                     <button
                         type="button"

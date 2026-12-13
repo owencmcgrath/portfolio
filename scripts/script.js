@@ -147,10 +147,12 @@ function buildMonthNav() {
     .slice(0, sidebarMonthCount)
     .map((month, i) => {
       const shortLabel = monthLabelFromFolder(month.folder, "short");
-      return `<li><a href="#" data-month-index="${i}">
+      // A real <button>, not an href="#" placeholder link: month switching
+      // is an action, not navigation, and "#" pollutes history/focus (#11).
+      return `<li><button type="button" data-month-index="${i}">
         <span class="month-nav-label">${month.label}</span>
         <span class="month-nav-label-short">${shortLabel}</span>
-      </a></li>`;
+      </button></li>`;
     })
     .join("");
   monthNavList.innerHTML = items;
@@ -158,7 +160,7 @@ function buildMonthNav() {
 }
 
 function updateMonthNavActive() {
-  monthNavList.querySelectorAll("a").forEach((link) => {
+  monthNavList.querySelectorAll("button").forEach((link) => {
     const isActive = Number(link.dataset.monthIndex) === monthIndex;
     link.classList.toggle("active", isActive);
     if (isActive) link.setAttribute("aria-current", "true");
@@ -167,8 +169,7 @@ function updateMonthNavActive() {
 }
 
 monthNav.addEventListener("click", (e) => {
-  e.preventDefault();
-  const link = e.target.closest("a");
+  const link = e.target.closest("button");
   if (!link) return;
   const targetIndex = parseInt(link.dataset.monthIndex, 10);
   if (targetIndex === monthIndex || transitioning) return;
@@ -448,6 +449,49 @@ function cancelPreviewRestoreAnimations() {
   previewRestoreAnimations = [];
 }
 
+// While a preview is open it is a modal dialog (#11): the page behind it
+// is inert (not focusable/clickable) where supported. The keydown trap
+// below is the fallback for browsers without inert. Removed in
+// slidePreviewDown before focus returns to opener/dock.
+function setPreviewBackgroundInert(on) {
+  [nav, document.querySelector("main"), monthNav, previewDock].forEach(
+    (el) => {
+      if (el && "inert" in el) el.inert = on;
+    },
+  );
+}
+
+// Focus trap (#11): Tab/Shift+Tab cycle within the preview card
+// (stoplights, narration, focusable post content). Starting from the
+// card itself (programmatic focus on open), Tab falls through to the
+// first focusable, Shift+Tab wraps to the last.
+previewCard.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !previewOpen) return;
+  const focusable = Array.from(
+    previewCard.querySelectorAll(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => el.getClientRects().length);
+  if (!focusable.length) {
+    e.preventDefault();
+    previewCard.focus({ preventScroll: true });
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (
+    e.shiftKey &&
+    (document.activeElement === first ||
+      document.activeElement === previewCard)
+  ) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
 function showPreview(session, { animate = true } = {}) {
   cancelPreviewRestoreAnimations();
   // Remove any closed bodies left behind if a new preview interrupts closing.
@@ -503,6 +547,12 @@ function showPreview(session, { animate = true } = {}) {
     previewCard.style.transition = "";
   }
   previewOpen = true;
+  // Modal dialog labelling (#11): screen readers announce the open
+  // article by title; the background is inert while open (removed in
+  // slidePreviewDown, the common close/minimize path, before focus is
+  // restored to the opener or the dock restore button).
+  previewCard.setAttribute("aria-label", session.entry.title);
+  setPreviewBackgroundInert(true);
   showLoadedPreview(session);
   session.body.style.scrollBehavior = "auto";
   session.body.scrollTop = session.scrollTop;
@@ -548,6 +598,8 @@ async function openPreview(entry, opener = document.activeElement, options = {})
 }
 
 function slidePreviewDown() {
+  // Un-inert before closePreview/minimizePreview move focus back out.
+  setPreviewBackgroundInert(false);
   cancelPreviewRestoreAnimations();
   previewOverlay.classList.add("closing");
   previewOverlay.classList.remove("open");
@@ -963,6 +1015,43 @@ function handleWheel(e) {
 }
 
 window.addEventListener("wheel", handleWheel, { passive: true });
+
+// Keyboard month switching (#11): ArrowUp/ArrowDown page months like the
+// wheel, but only from non-interactive focus — never hijack arrows while
+// typing, on a link/button (pill tabs have their own arrow handling), or
+// inside an open preview (goToMonth also re-checks preview/hidden state).
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (previewOpen || writingView.hidden) return;
+  const target = e.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest("a,button,input,textarea,select,[contenteditable]")) return;
+  e.preventDefault();
+  goToMonth(e.key === "ArrowDown" ? "down" : "up");
+});
+
+// Keyboard month switching (#11): ArrowDown/ArrowUp page months like the
+// wheel handler, but only from non-interactive focus on the Writing view.
+// Guards: no preview open (arrows belong to its scroller/links), Writing
+// visible, and never hijack arrows on links, buttons (incl. pill tabs and
+// month-nav buttons, which handle their own keys), form fields, or
+// editable content. goToMonth re-checks hidden/preview/transitioning.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (previewOpen || writingView.hidden) return;
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (
+    t.closest('a, button, input, textarea, select, [contenteditable=""]') ||
+    t.isContentEditable
+  ) {
+    return;
+  }
+  e.preventDefault();
+  goToMonth(e.key === "ArrowDown" ? "down" : "up");
+});
 let touchStartX = null;
 let touchStartY = null;
 window.addEventListener(
@@ -1038,7 +1127,21 @@ function placePill(link) {
   );
 }
 
+// Tab semantics sync (#11): every activation path funnels through
+// showView (click, flick, swipe via activatePill, and the drag-end
+// showView call), so syncing aria-selected + roving tabindex here keeps
+// all of them consistent. The ?openPost boot path bypasses showView and
+// calls this directly.
+function syncPillTabs(item) {
+  nav.querySelectorAll('a[role="tab"]').forEach((tab) => {
+    const selected = tab.dataset.item === item;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  });
+}
+
 function showView(item) {
+  syncPillTabs(item);
   const target = item === "writing" ? writingView : aboutView;
   const other = item === "writing" ? aboutView : writingView;
 
@@ -1074,6 +1177,27 @@ nav.addEventListener("click", (e) => {
   if (!link) return;
   e.preventDefault();
   activatePill(link);
+});
+
+// Tablist keyboard support (#11): Left/Right move (wrapping) and activate
+// the neighbouring tab, Home/End jump to the first/last — automatic
+// activation, matching the instant click/drag switching. stopPropagation
+// keeps the document-level ArrowUp/Down month handler out of this.
+nav.addEventListener("keydown", (e) => {
+  const tab = e.target.closest('a[role="tab"]');
+  if (!tab) return;
+  const tabs = Array.from(nav.querySelectorAll('a[role="tab"]'));
+  const idx = tabs.indexOf(tab);
+  let target;
+  if (e.key === "ArrowRight") target = (idx + 1) % tabs.length;
+  else if (e.key === "ArrowLeft") target = (idx - 1 + tabs.length) % tabs.length;
+  else if (e.key === "Home") target = 0;
+  else if (e.key === "End") target = tabs.length - 1;
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
+  activatePill(tabs[target]);
+  tabs[target].focus();
 });
 
 // Anchors are natively draggable: a real mouse press-drag (which every
@@ -1361,6 +1485,7 @@ if (openPostParam) {
       .forEach((a) =>
         a.classList.toggle("active", a.dataset.item === "writing"),
       );
+    syncPillTabs("writing");
     aboutView.hidden = true;
     writingView.hidden = false;
     monthNav.hidden = false;
