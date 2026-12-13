@@ -350,7 +350,16 @@ Source files:
    `loadWritings`/`sortEntries` — keep in sync), so posts are linkable
    with JS off (a `<noscript>` style in `index.html` unhides
    `#writing-view`); non-production leaves the token and script.js
-   renders as before. Always writes `sitemap.xml` to the output dir.
+   renders as before. Production then **fingerprints + minifies**
+   first-party CSS/JS (#16): esbuild transform (no bundling), content-hash
+   filenames (`styles/<name>.<hash8>.css`, `scripts/<name>.<hash8>.js`),
+   references rewritten in all generated/copied HTML, originals removed —
+   deterministic (same bytes → same hash). `vercel.json` serves
+   `/styles/(.*)` and `/scripts/(.*)` with year-long immutable
+   `Cache-Control`; HTML stays revalidating and no unhashed file remains
+   under those paths in `dist/`. Non-production preview is untouched and
+   keeps referencing source files. Always writes `sitemap.xml` to the
+   output dir.
 
 ## Adding a post (the common task)
 

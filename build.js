@@ -6,6 +6,7 @@
 // Run `node build.js` to generate pages in the source tree for local preview.
 // Run `npm run build` to also generate responsive images and publish to dist/.
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -249,5 +250,57 @@ for (const month of writingsManifest) {
 
 fs.writeFileSync(path.join(OUTPUT, "sitemap.xml"), buildSitemap(sitemapEntries));
 console.log(`Wrote sitemap.xml (${sitemapEntries.length} entries)`);
+
+if (production) {
+// Fingerprint + minify first-party CSS/JS (#16, production only):
+// esbuild transform (no bundling — classic scripts stay classic and
+// keep their load order), content-hash filenames, and rewrite every
+// reference in the generated/copied HTML. Deterministic: same input
+// bytes -> same hash -> same filename; changing one source changes
+// only its own fingerprint + referring HTML. Source files are never
+// modified; non-production preview keeps referencing the sources.
+{
+  const esbuild = require("esbuild");
+  const replacements = [];
+  for (const dir of ["styles", "scripts"]) {
+    const absDir = path.join(OUTPUT, dir);
+    for (const name of fs.readdirSync(absDir)) {
+      if (!/\.(css|js)$/.test(name)) continue;
+      const srcPath = path.join(absDir, name);
+      const { code: minified } = esbuild.transformSync(
+        fs.readFileSync(srcPath, "utf8"),
+        { loader: name.endsWith(".css") ? "css" : "js", minify: true },
+      );
+      const hash = crypto.createHash("sha256").update(minified).digest("hex").slice(0, 8);
+      const dot = name.lastIndexOf(".");
+      const newName = `${name.slice(0, dot)}.${hash}${name.slice(dot)}`;
+      fs.writeFileSync(path.join(absDir, newName), minified);
+      fs.rmSync(srcPath);
+      replacements.push([`${dir}/${name}`, `${dir}/${newName}`]);
+      console.log(`  fingerprinted ${dir}/${name} -> ${newName}`);
+    }
+  }
+  replacements.sort((a, b) => b[0].length - a[0].length);
+  const htmlFiles = [];
+  (function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (full.endsWith(".html")) htmlFiles.push(full);
+    }
+  })(OUTPUT);
+  for (const file of htmlFiles) {
+    const original = fs.readFileSync(file, "utf8");
+    let html = original;
+    for (const [oldRel, newRel] of replacements) {
+      // Covers both relative (index.html) and root-absolute
+      // (post-template) references; the relative pass already fixes
+      // the tail of an absolute URL, the second pass is a no-op then.
+      html = html.split(oldRel).join(newRel).split("/" + oldRel).join("/" + newRel);
+    }
+    if (html !== original) fs.writeFileSync(file, html);
+  }
+}
+}
 
 console.log(`Done. ${built} page(s) built.`);
