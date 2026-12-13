@@ -12,7 +12,8 @@ const path = require("path");
 const ROOT = __dirname;
 const production = process.argv.includes("--production");
 const OUTPUT = production ? path.join(ROOT, "dist") : ROOT;
-const DOMAIN = "https://www.owencmcgrath.com";
+const SITE_CONFIG = require("./scripts/site-config.js");
+const DOMAIN = SITE_CONFIG.domain;
 const PERSON_ID = `${DOMAIN}/#person`;
 const FALLBACK_OG_IMAGE = `${DOMAIN}/images/og-portfolio.jpg`;
 const FALLBACK_OG_IMAGE_ALT = "Owen McGrath wordmark with a slashed zero";
@@ -237,6 +238,19 @@ function validateManifest(manifest, root) {
 }
 
 const manifestErrors = validateManifest(writingsManifest, ROOT);
+// vercel.json CSP header must match the single-source CSP (#12): the
+// header (which alone can enforce frame-ancestors) and the generated
+// meta tags are built from the same constant and asserted equal here.
+{
+  const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8"));
+  const headers = (vercel.headers || []).flatMap((h) => h.headers || []);
+  const cspHeader = headers.find((h) => h.key === "Content-Security-Policy")?.value;
+  if (cspHeader !== SITE_CONFIG.csp) {
+    console.error("vercel.json Content-Security-Policy header does not match scripts/site-config.js csp — sync them.");
+    process.exit(1);
+  }
+}
+
 if (manifestErrors.length > 0) {
   console.error(
     `Manifest/content validation failed (${manifestErrors.length} problem(s)):`,
@@ -257,6 +271,7 @@ if (production) {
     "owen-mcgrath-resume.pdf",
     "images",
     "styles",
+    "scripts/site-config.js",
     "scripts/script.js",
     "scripts/smooth-scroll.js",
     "scripts/narration.js",
@@ -299,9 +314,27 @@ if (production) {
     console.error(`index.html is missing the ${token} token — cannot render writing list`);
     process.exit(1);
   }
+  let renderedIndex = indexHtml.split(token).join(buildWritingListHtml(writingsManifest));
+  const siteTokens = {
+    "{{CSP}}": SITE_CONFIG.csp,
+    "{{DOMAIN}}": SITE_CONFIG.domain,
+    "{{BIO_DESCRIPTION}}": SITE_CONFIG.bioDescription,
+    "{{SITE_TITLE}}": SITE_CONFIG.siteTitle,
+    "{{JOB_TITLE}}": SITE_CONFIG.jobTitle,
+  };
+  for (const [tok, val] of Object.entries(siteTokens)) {
+    renderedIndex = renderedIndex.split(tok).join(val);
+  }
+  if (/\{\{[A-Z_]+\}\}/.test(renderedIndex)) {
+    console.error("dist/index.html still contains an unreplaced {{TOKEN}} after site-config substitution");
+    process.exit(1);
+  }
+  fs.writeFileSync(indexPath, renderedIndex);
+  // robots.txt sitemap URL from the same domain constant (#12).
+  const robotsPath = path.join(OUTPUT, "robots.txt");
   fs.writeFileSync(
-    indexPath,
-    indexHtml.split(token).join(buildWritingListHtml(writingsManifest)),
+    robotsPath,
+    fs.readFileSync(robotsPath, "utf8").split("{{DOMAIN}}").join(SITE_CONFIG.domain),
   );
 }
 
@@ -377,6 +410,10 @@ for (const month of writingsManifest) {
       .join(ogImageAlt)
       .split("{{OG_IMAGE_TYPE}}")
       .join(ogImageType)
+      .split("{{CSP}}")
+      .join(SITE_CONFIG.csp)
+      .split("{{ARTICLE_CREDIT}}")
+      .join(SITE_CONFIG.articleCreditHtml)
       .split("{{JSON_LD}}")
       .join(jsonLd)
       .split("{{BODY}}")

@@ -71,6 +71,7 @@ module.exports = [
       globals: {
         ...browserScript.languageOptions.globals,
         writingsManifest: "readonly",
+        SITE_CONFIG: "readonly",
         Lenis: "readonly",
         resetNarrationUI: "readonly",
         pauseNarration: "readonly",
@@ -87,6 +88,7 @@ module.exports = [
       globals: {
         ...browserScript.languageOptions.globals,
         Lenis: "readonly",
+        SITE_CONFIG: "readonly",
       },
     },
     rules: { ...browserScript.rules },

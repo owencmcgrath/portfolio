@@ -417,21 +417,32 @@ preserve the guards).
   stays in the `.preview-body` chrome block in `styles.css`, and the post
   container/back-link stays in `blogs.css`. The new file needs no
   `build.js` change — `publicPaths` already copies the whole `styles/` dir.
-- **Bio strings are duplicated in `index.html`**: description/jobTitle/
-  og/twitter/JSON-LD repeat the same sentences ~5 times. Update all.
-- **CSP meta tag** is duplicated verbatim in `index.html` and
-  `post-template.html` (plus security headers in `vercel.json`). Change
-  all three deliberately; `script-src` allowlists the CDNs (jsDelivr,
-  Vercel insights) — new external scripts need CSP changes.
-- **Domain** `https://www.owencmcgrath.com` is hardcoded in `build.js`
-  (`DOMAIN`) and throughout `index.html` meta/canonical/JSON-LD. Keep in sync.
-- **Cordelia article credit + Speechify narration credit** are appended
-  in two places that must match: `ARTICLE_CREDIT_HTML` in script.js
-  (previews) and the hardcoded `<p class="article-credit">` /
-  `<p class="narration-credit">` in `post-template.html` (standalone
-  pages). The narration credit discloses the AI voice
+- **Site strings are single-sourced in `scripts/site-config.js`**
+  (`SITE_CONFIG`: domain, CSP, bio description, site/job titles, article
+  credit HTML; dual browser-global + CommonJS like the manifest). Meta/
+  JSON-LD in `index.html` and the CSP/credit in `post-template.html` carry
+  `{{TOKEN}}` placeholders (canonical/og/JSON-LD domain, description,
+  og/twitter title+description, `{{CSP}}` metas, `{{ARTICLE_CREDIT}}`)
+  that `build.js` replaces from the config — post pages in both modes,
+  `index.html`/`robots.txt` in production only (the source preview shows
+  literal tokens in invisible meta tags and has no effective meta CSP;
+  the build fails if a token survives or if `vercel.json`'s
+  `Content-Security-Policy` response header differs from `SITE_CONFIG.csp`
+  — the header is what actually enforces `frame-ancestors`). The visible
+  bio lede in `index.html` is prose content, intentionally left literal.
+  `script-src` allowlists the CDNs (jsDelivr, Vercel insights) — new
+  external scripts need CSP changes in `site-config.js` + `vercel.json`
+  (the assertion fails the build until both match). The Cordelia article
+  credit + Speechify narration credit come from `articleCreditHtml` for
+  both previews (`ARTICLE_CREDIT_HTML` in script.js) and standalone pages
+  (`{{ARTICLE_CREDIT}}`); the narration credit discloses the AI voice
   (speechify.ai) — credits live outside fragments, so narration
-  extraction never reads them aloud.
+  extraction never reads them aloud. `'unsafe-inline'` stays in the CSP
+  for trusted, self-authored inline fragment scripts/styles — that is
+  the trust boundary (hashing them out is a separate stretch goal).
+  Runtime helpers duplicated between script.js and smooth-scroll.js
+  (new-tab links, anchor scrolling) were deliberately NOT deduped in
+  #12 — deferred as too invasive for that PR; revisit with #14.
 - Every off-site link opens in a new tab (`target=_blank rel=noopener`),
   applied at runtime by `openLinksInNewTab()` (home) and smooth-scroll.js
   (posts); same-site links and in-page `#anchors` are exempt — don't

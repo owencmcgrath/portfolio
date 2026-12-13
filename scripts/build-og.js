@@ -18,6 +18,8 @@
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
+const SITE_CONFIG = require("./site-config.js");
+const SITE_HOST = new URL(SITE_CONFIG.domain).hostname;
 
 const ROOT = path.join(__dirname, "..");
 const FORCE = process.argv.includes("--force");
@@ -124,7 +126,7 @@ function postTextSvg(title) {
   <text x="80" y="138" font-family="${FONT}" font-size="20" font-weight="600" fill="${MUTED}" letter-spacing="6">WRITINGS</text>
   ${titleLines}
   <text x="80" y="552" font-family="${FONT}" font-size="24" font-weight="600" fill="${FG}">Owen McGrath</text>
-  <text x="296" y="552" font-family="${FONT}" font-size="24" font-weight="400" fill="${MUTED}">· owencmcgrath.com</text>
+  <text x="296" y="552" font-family="${FONT}" font-size="24" font-weight="400" fill="${MUTED}">· ${SITE_HOST}</text>
 </svg>`;
 }
 

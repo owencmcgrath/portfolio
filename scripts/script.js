@@ -92,7 +92,10 @@ function loadWritings() {
     .sort((a, b) => b.folder.localeCompare(a.folder));
 }
 
-const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p><p class="narration-credit">The text is mine, but the voice is not. The speech is generated using <a href="https://speechify.ai" target="_blank" rel="noopener">Speechify AI</a>.</p>`;
+// Single-sourced in scripts/site-config.js (#12) — the same string
+// build.js stamps into standalone post pages via {{ARTICLE_CREDIT}}.
+const ARTICLE_CREDIT_HTML =
+  typeof SITE_CONFIG !== "undefined" ? SITE_CONFIG.articleCreditHtml : "";
 
 // Every off-site link opens a new tab, so following one never replaces
 // the portfolio tab. Same-site links and in-page anchors (pill nav,
@@ -101,7 +104,15 @@ const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written 
 // build.js) whichever host served the page, so a cross-link between
 // posts authored with an absolute own-domain URL stays same-tab even
 // when the apex and www hosts differ.
-const OWN_HOSTS = new Set(["owencmcgrath.com", "www.owencmcgrath.com"]);
+// Apex + www pair derived from the single-source domain (#12).
+const OWN_HOSTS = (() => {
+  try {
+    const host = new URL(SITE_CONFIG.domain).hostname;
+    return new Set([host, host.replace(/^www\./, "")]);
+  } catch {
+    return new Set([location.hostname]);
+  }
+})();
 
 function isSameSiteLink(link) {
   try {

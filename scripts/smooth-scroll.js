@@ -13,7 +13,15 @@ document.addEventListener("DOMContentLoaded", () => {
     // www… — see DOMAIN in build.js) whichever host served the page,
     // so the ← Back link and absolute own-domain cross-links between
     // posts stay same-tab. Mirrors isSameSiteLink in script.js (home).
-    const OWN_HOSTS = new Set(["owencmcgrath.com", "www.owencmcgrath.com"]);
+    // Apex + www pair derived from the single-source domain (#12).
+    const OWN_HOSTS = (() => {
+        try {
+            const host = new URL(SITE_CONFIG.domain).hostname;
+            return new Set([host, host.replace(/^www\./, "")]);
+        } catch {
+            return new Set([location.hostname]);
+        }
+    })();
     const isSameSiteLink = (link) => {
         try {
             const url = new URL(link.href);
