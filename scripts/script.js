@@ -36,35 +36,9 @@ const previewNarration = document.getElementById("preview-narration");
 
 let months = [];
 
-function monthLabelFromFolder(folderName, monthStyle = "long") {
-  const [year, month] = folderName.split("-");
-  const date = new Date(Number(year), Number(month) - 1, 1);
-  return date.toLocaleString("en-US", {
-    month: monthStyle,
-    year: "numeric",
-  });
-}
-
-function stripLeadingComment(text) {
-  const match = text.match(/^\s*<!--[\s\S]*?-->\s*\n([\s\S]*)$/);
-  return match ? match[1].trim() : text.trim();
-}
-
-function sortEntries(entries) {
-  const parseDate = (d) => {
-    const [mm, dd, yyyy] = d.split("-").map(Number);
-    return new Date(yyyy, mm - 1, dd);
-  };
-  return entries.slice().sort((a, b) => {
-    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-    if (a.order != null && b.order != null) {
-      return a.order - b.order;
-    }
-    if (a.order != null) return -1;
-    if (b.order != null) return 1;
-    return parseDate(b.date) - parseDate(a.date);
-  });
-}
+// Pure helpers (monthLabelFromFolder/stripLeadingComment/
+// sortEntries/flickVelocity) live in scripts/writing-helpers.js
+// (#13), loaded before this file; globals used directly below.
 
 function loadWritings() {
   const monthsData = writingsManifest.map(({ folder, posts }) => {
@@ -1234,17 +1208,6 @@ let suppressClick = false;
 // Velocity (px/ms) across the trailing FLICK_WINDOW_MS of pointer
 // samples, ending at the release point. Samples are raw clientX, so
 // rubber-band damping at the edges doesn't shrink a flick's speed.
-function flickVelocity(samples, endX, endT) {
-  if (!samples.length) return 0;
-  let first = samples[samples.length - 1];
-  for (let i = samples.length - 1; i >= 0; i--) {
-    if (endT - samples[i].t > FLICK_WINDOW_MS) break;
-    first = samples[i];
-  }
-  const dt = endT - first.t;
-  return dt > 0 ? (endX - first.x) / dt : 0;
-}
-
 function pillBaseX() {
   const active = nav.querySelector("a.active");
   return active ? active.offsetLeft - 6 : 0;

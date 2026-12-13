@@ -44,6 +44,7 @@ module.exports = [
       ".htmlvalidate.js",
       ".lighthouserc.cjs",
       "e2e/**/*.js",
+      "tests/**/*.js",
     ],
     ...commonJs,
   },
@@ -51,7 +52,7 @@ module.exports = [
     // writings-manifest.js runs in the browser AND is require()d by
     // Node (its CommonJS shim is behind a typeof guard), so it needs
     // both global sets.
-    files: ["scripts/writings-manifest.js"],
+    files: ["scripts/writings-manifest.js", "scripts/writing-helpers.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
@@ -71,6 +72,10 @@ module.exports = [
       globals: {
         ...browserScript.languageOptions.globals,
         writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
         SITE_CONFIG: "readonly",
         Lenis: "readonly",
         resetNarrationUI: "readonly",

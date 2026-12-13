@@ -35,9 +35,10 @@ worth of runtime behavior:
 | `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
 | `npm run narration` | `node scripts/build-narration.js`: generate missing/stale article narration MP3s via Speechify (needs `SPEECHIFY_API_KEY`, env or gitignored `.env`); `--dry-run` prints the extraction/chunking plan |
 | `npm run check` | Syntax-check every JS file (`node --check`) |
+| `npm test` | `node:test` unit tests (`tests/`) for the pure build/browser helpers in `scripts/build-lib.js` + `scripts/writing-helpers.js`; runs in CI after the syntax check |
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
-No unit-test suite exists (Playwright browser tests in `e2e/` plus the CI
+Unit tests in `tests/` (`node:test`, `npm test`) pin the extracted pure helpers (sort/date/escape/validate/OG-priority); Playwright browser tests in `e2e/` plus the CI
 smoke/HTML/Lighthouse checks below are not a substitute for the Ardia pass).
 `npm run build` + eyeballing the diff of
 generated output is **not** sufficient verification on its own: every change
@@ -253,7 +254,17 @@ Source files:
 - `post-template.html` — post page template with `{{PLACEHOLDER}}` tokens
 - `content/<YYYY-MM>/*.html` — article body **fragments** (see "Adding a post")
 - `scripts/writings-manifest.js` — post registry: title/date/excerpt/draft/order/pinned (schema documented at top of file)
-- `scripts/script.js` — **all** home-page behavior in one 1,100-line file (see below)
+- `scripts/build-lib.js` — build-side pure helpers extracted from `build.js`
+  (#13): escaping, JSON-LD, date conversion, OG lookup, manifest validation,
+  writing-list rendering, sitemap. Required by `build.js`, unit-tested, never
+  shipped to the browser
+- `scripts/writing-helpers.js` — pure browser helpers extracted from
+  `scripts/script.js` (#13: month labels, sortEntries, comment stripping,
+  flick velocity), loaded by `index.html` before `script.js` as a classic
+  script and also require()-able by `tests/` (dual shim)
+- `tests/` — `node:test` unit suites for `build-lib.js` + `writing-helpers.js`
+  (`npm test`); a sort-parity test pins build-time vs runtime list order
+- `scripts/script.js` — **all** remaining home-page behavior in one file (see below)
 - `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis driven by a plain rAF loop, mirroring the preview's `rafPreviewLenis` in script.js — no GSAP/ScrollTrigger); **not** a build script despite living in `scripts/`
 - `scripts/narration.js` — runtime narration UI + playback shared by preview + standalone pages; round button flips play (idle/paused) ↔ waveform (playing, pause glyph on hover/focus) via `aria-pressed`, emits a bubbling `narration:toggle` event, and drives one shared `<audio>` element over the build-time MP3s (src stamped per button: `data-narration-src` by script.js/build.js, else derived from `data-article-key`). Exposes `window.resetNarrationUI()` (also stops audio), `window.pauseNarration()` (pauses keeping position) and `window.restoreNarration(button, time)` (re-shows a button paused at a saved time), all typeof-guarded, and emits a bubbling `narration:state` event (`{state, articleKey, currentTime}`) on every play/pause/end/error/stop. script.js keeps that state per preview session and ties it to the stoplights: red/Escape/backdrop close stops and clears the place, green pauses keeping the place (also persisted in sessionStorage so the same-tab expand + back-link return resumes there), and yellow minimize keeps playing — a restored playing session is not reset, and the minimized dock tab shows a speaker icon (plus a "(narration playing)" aria-label qualifier) only while its session plays. A newly opened different article still starts idle
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
@@ -379,8 +390,8 @@ Source files:
 One file, five subsystems, shared module-level state, several forward
 references that only work because calls happen after definitions
 (e.g. `transitioning`, `reduceMotion`). **Do not move code between
-subsystems or rename state without reading the whole file.** There are no
-tests; a careless edit breaks interactions silently. Section banners in
+subsystems or rename state without reading the whole file.** The pure helpers are pinned by `node:test`
+(`npm test`); a careless edit breaks interactions silently. Section banners in
 the file mark the areas:
 
 1. **Writing data** — `loadWritings()`, `sortEntries()`, `fetchPostBody()`
