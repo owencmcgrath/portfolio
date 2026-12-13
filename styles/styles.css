@@ -857,10 +857,10 @@ h1 {
     }
 }
 
-/* --- month nav: right rail on desktop, bottom rail on mobile --- */
+/* --- month nav: left rail on desktop, bottom rail on mobile --- */
 .month-nav {
     position: fixed;
-    right: 48px;
+    left: 48px;
     top: 50%;
     transform: translateY(-50%);
     z-index: 2;
