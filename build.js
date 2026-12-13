@@ -6,13 +6,15 @@
 // Run `node build.js` to generate pages in the source tree for local preview.
 // Run `npm run build` to also generate responsive images and publish to dist/.
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname;
 const production = process.argv.includes("--production");
 const OUTPUT = production ? path.join(ROOT, "dist") : ROOT;
-const DOMAIN = "https://www.owencmcgrath.com";
+const SITE_CONFIG = require("./scripts/site-config.js");
+const DOMAIN = SITE_CONFIG.domain;
 const PERSON_ID = `${DOMAIN}/#person`;
 const FALLBACK_OG_IMAGE = `${DOMAIN}/images/og-portfolio.jpg`;
 const FALLBACK_OG_IMAGE_ALT = "Owen McGrath wordmark with a slashed zero";
@@ -25,62 +27,37 @@ const OG_IMAGE_TYPES = {
 
 const writingsManifest = require("./scripts/writings-manifest.js");
 const template = fs.readFileSync(path.join(ROOT, "post-template.html"), "utf8");
+const {
+  escapeAttr,
+  buildWritingListHtml,
+  buildPostJsonLd,
+  postDateToIso,
+  fileBase,
+  findOgImage,
+  validateManifest,
+  buildSitemap,
+} = require("./scripts/build-lib.js");
 
-function escapeAttr(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function buildPostJsonLd({ title, description, url, datePublishedIso, ogImage }) {
-  // JSON.stringify does the escaping. Do NOT pre-escape strings first:
-  // that double-escapes quotes/backslashes in the emitted JSON-LD.
-  // The </script guard prevents a title/excerpt containing "</script>"
-  // from terminating the inline <script> block in post-template.html.
-  const json = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: title,
-    description,
-    image: ogImage,
-    datePublished: datePublishedIso,
-    dateModified: datePublishedIso,
-    mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    author: { "@id": PERSON_ID },
-    publisher: {
-      "@type": "Person",
-      "@id": PERSON_ID,
-      name: "Owen McGrath",
-    },
-  });
-  return json.replace(/<\//g, "<\\/");
-}
-
-function postDateToIso(mmddyyyy) {
-  const [mm, dd, yyyy] = mmddyyyy.split("-").map(Number);
-  return `${yyyy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
-}
-
-function fileBase(file) {
-  return file.replace(/\.[^.]+$/, "");
-}
-
-function findOgImage(folder, file) {
-  const exts = [".png", ".jpg", ".jpeg", ".webp"];
-  const base = path.join(ROOT, "content", folder, `${fileBase(file)}.og`);
-  for (const ext of exts) {
-    const candidate = base + ext;
-    if (fs.existsSync(candidate)) {
-      return {
-        path: candidate,
-        url: `${DOMAIN}/content/${folder}/${fileBase(file)}.og${ext}`,
-        alt: null,
-      };
-    }
+const manifestErrors = validateManifest(writingsManifest, ROOT);
+// vercel.json CSP header must match the single-source CSP (#12): the
+// header (which alone can enforce frame-ancestors) and the generated
+// meta tags are built from the same constant and asserted equal here.
+{
+  const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8"));
+  const headers = (vercel.headers || []).flatMap((h) => h.headers || []);
+  const cspHeader = headers.find((h) => h.key === "Content-Security-Policy")?.value;
+  if (cspHeader !== SITE_CONFIG.csp) {
+    console.error("vercel.json Content-Security-Policy header does not match scripts/site-config.js csp — sync them.");
+    process.exit(1);
   }
-  return null;
+}
+
+if (manifestErrors.length > 0) {
+  console.error(
+    `Manifest/content validation failed (${manifestErrors.length} problem(s)):`,
+  );
+  for (const err of manifestErrors) console.error(`  - ${err}`);
+  process.exit(1);
 }
 
 if (production) {
@@ -95,18 +72,37 @@ if (production) {
     "owen-mcgrath-resume.pdf",
     "images",
     "styles",
-    "scripts/script.js",
+    "scripts/site-config.js",
+    "scripts/writing-helpers.js",
+    "scripts/home-data.js",
+    "scripts/home-month-nav.js",
+    "scripts/home-preview.js",
+    "scripts/home-post-links.js",
+    "scripts/home-month-list.js",
+    "scripts/home-pill-nav.js",
+    "scripts/home-boot.js",
     "scripts/smooth-scroll.js",
     "scripts/narration.js",
     "scripts/writings-manifest.js",
     "content",
   ];
   const contentDir = path.join(ROOT, "content") + path.sep;
+  // Responsive-image source masters (scripts/build-images.js
+  // RESPONSIVE_IMAGES) are build inputs only: pages reference their
+  // -300w/-600w/-900w derivatives, never the masters, so don't ship them
+  // (~1.4 MB of headshots). Deliberately tied to that allowlist, NOT a
+  // broad *.avif filter — content/ masters are referenced as <img src>
+  // fallbacks and must keep shipping.
+  const { RESPONSIVE_IMAGES } = require("./scripts/build-images.js");
+  const responsiveMasters = new Set(
+    RESPONSIVE_IMAGES.map((p) => path.resolve(ROOT, p)),
+  );
   for (const publicPath of publicPaths) {
     fs.cpSync(path.join(ROOT, publicPath), path.join(OUTPUT, publicPath), {
       recursive: true,
       filter: (src) => {
         if (path.basename(src).startsWith(".")) return false;
+        if (responsiveMasters.has(path.resolve(src))) return false;
         // Published HTML fragments are copied below for the preview overlay.
         const isFragment =
           src.startsWith(contentDir) && path.extname(src).toLowerCase() === ".html";
@@ -114,6 +110,40 @@ if (production) {
       },
     });
   }
+
+  // Render the writing list into dist/index.html at build time (#10) so
+  // every post is linkable without JS. Production only: the in-tree
+  // preview serves the source index.html, where script.js renders the
+  // list and the token is just an (invisible) HTML comment.
+  const indexPath = path.join(OUTPUT, "index.html");
+  const indexHtml = fs.readFileSync(indexPath, "utf8");
+  const token = "<!--BUILD:WRITING_LIST-->";
+  if (!indexHtml.includes(token)) {
+    console.error(`index.html is missing the ${token} token — cannot render writing list`);
+    process.exit(1);
+  }
+  let renderedIndex = indexHtml.split(token).join(buildWritingListHtml(writingsManifest));
+  const siteTokens = {
+    "{{CSP}}": SITE_CONFIG.csp,
+    "{{DOMAIN}}": SITE_CONFIG.domain,
+    "{{BIO_DESCRIPTION}}": SITE_CONFIG.bioDescription,
+    "{{SITE_TITLE}}": SITE_CONFIG.siteTitle,
+    "{{JOB_TITLE}}": SITE_CONFIG.jobTitle,
+  };
+  for (const [tok, val] of Object.entries(siteTokens)) {
+    renderedIndex = renderedIndex.split(tok).join(val);
+  }
+  if (/\{\{[A-Z_]+\}\}/.test(renderedIndex)) {
+    console.error("dist/index.html still contains an unreplaced {{TOKEN}} after site-config substitution");
+    process.exit(1);
+  }
+  fs.writeFileSync(indexPath, renderedIndex);
+  // robots.txt sitemap URL from the same domain constant (#12).
+  const robotsPath = path.join(OUTPUT, "robots.txt");
+  fs.writeFileSync(
+    robotsPath,
+    fs.readFileSync(robotsPath, "utf8").split("{{DOMAIN}}").join(SITE_CONFIG.domain),
+  );
 }
 
 let built = 0;
@@ -134,8 +164,12 @@ for (const month of writingsManifest) {
 
     const srcPath = path.join(ROOT, "content", folder, post.file);
     if (!fs.existsSync(srcPath)) {
-      console.warn(`Skipping ${folder}/${post.file}: no file at ${srcPath}`);
-      continue;
+      // Unreachable: validateManifest() above fails the build on a missing
+      // fragment before any output is written. Kept as a hard error (not
+      // warn-and-skip, which silently shipped a missing page) in case the
+      // file disappears between validation and generation.
+      console.error(`Missing fragment (validation should have caught): ${srcPath}`);
+      process.exit(1);
     }
 
     const bodyHtml = fs.readFileSync(srcPath, "utf8").trim();
@@ -145,7 +179,7 @@ for (const month of writingsManifest) {
     const datePublishedIso = postDateToIso(post.date);
     const backHref = `../../index.html?openPost=${folder}:${post.file}`;
 
-    const og = findOgImage(folder, post.file);
+    const og = findOgImage(folder, post.file, ROOT, DOMAIN);
     let ogImageUrl = FALLBACK_OG_IMAGE;
     let ogImageAlt = FALLBACK_OG_IMAGE_ALT;
     let ogImageType = "image/jpeg";
@@ -163,7 +197,7 @@ for (const month of writingsManifest) {
       url,
       datePublishedIso,
       ogImage: ogImageUrl,
-    });
+    }, PERSON_ID);
 
     const page = template
       .split("{{TITLE}}")
@@ -184,6 +218,10 @@ for (const month of writingsManifest) {
       .join(ogImageAlt)
       .split("{{OG_IMAGE_TYPE}}")
       .join(ogImageType)
+      .split("{{CSP}}")
+      .join(SITE_CONFIG.csp)
+      .split("{{ARTICLE_CREDIT}}")
+      .join(SITE_CONFIG.articleCreditHtml)
       .split("{{JSON_LD}}")
       .join(jsonLd)
       .split("{{BODY}}")
@@ -210,25 +248,59 @@ for (const month of writingsManifest) {
   }
 }
 
-function buildSitemap(entries) {
-  const urls = entries
-    .map((e) => {
-      const lines = [`    <loc>${e.loc}</loc>`];
-      if (e.lastmod) lines.push(`    <lastmod>${e.lastmod}</lastmod>`);
-      lines.push(`    <changefreq>${e.changefreq}</changefreq>`);
-      lines.push(`    <priority>${e.priority}</priority>`);
-      return `  <url>\n${lines.join("\n")}\n  </url>`;
-    })
-    .join("\n");
-
-  return `<?xml version="1.0" encoding="UTF-8" ?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls}
-</urlset>
-`;
-}
-
 fs.writeFileSync(path.join(OUTPUT, "sitemap.xml"), buildSitemap(sitemapEntries));
 console.log(`Wrote sitemap.xml (${sitemapEntries.length} entries)`);
+
+if (production) {
+// Fingerprint + minify first-party CSS/JS (#16, production only):
+// esbuild transform (no bundling — classic scripts stay classic and
+// keep their load order), content-hash filenames, and rewrite every
+// reference in the generated/copied HTML. Deterministic: same input
+// bytes -> same hash -> same filename; changing one source changes
+// only its own fingerprint + referring HTML. Source files are never
+// modified; non-production preview keeps referencing the sources.
+{
+  const esbuild = require("esbuild");
+  const replacements = [];
+  for (const dir of ["styles", "scripts"]) {
+    const absDir = path.join(OUTPUT, dir);
+    for (const name of fs.readdirSync(absDir)) {
+      if (!/\.(css|js)$/.test(name)) continue;
+      const srcPath = path.join(absDir, name);
+      const { code: minified } = esbuild.transformSync(
+        fs.readFileSync(srcPath, "utf8"),
+        { loader: name.endsWith(".css") ? "css" : "js", minify: true },
+      );
+      const hash = crypto.createHash("sha256").update(minified).digest("hex").slice(0, 8);
+      const dot = name.lastIndexOf(".");
+      const newName = `${name.slice(0, dot)}.${hash}${name.slice(dot)}`;
+      fs.writeFileSync(path.join(absDir, newName), minified);
+      fs.rmSync(srcPath);
+      replacements.push([`${dir}/${name}`, `${dir}/${newName}`]);
+      console.log(`  fingerprinted ${dir}/${name} -> ${newName}`);
+    }
+  }
+  replacements.sort((a, b) => b[0].length - a[0].length);
+  const htmlFiles = [];
+  (function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (full.endsWith(".html")) htmlFiles.push(full);
+    }
+  })(OUTPUT);
+  for (const file of htmlFiles) {
+    const original = fs.readFileSync(file, "utf8");
+    let html = original;
+    for (const [oldRel, newRel] of replacements) {
+      // Covers both relative (index.html) and root-absolute
+      // (post-template) references; the relative pass already fixes
+      // the tail of an absolute URL, the second pass is a no-op then.
+      html = html.split(oldRel).join(newRel).split("/" + oldRel).join("/" + newRel);
+    }
+    if (html !== original) fs.writeFileSync(file, html);
+  }
+}
+}
 
 console.log(`Done. ${built} page(s) built.`);

@@ -35,7 +35,7 @@ test("writing pill switches view and month nav switches months", async ({
 
   // Months are sorted newest-first at runtime (Dec=0, Sep=1, Jul=2)
   // regardless of manifest array order.
-  await page.click('#month-nav a[data-month-index="1"]');
+  await page.click('#month-nav button[data-month-index="1"]');
   await expect(
     page.getByRole("heading", { name: "September 2026" })
   ).toBeVisible();

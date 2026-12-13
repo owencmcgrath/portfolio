@@ -1,180 +1,13 @@
-// scripts/script.js — ALL home-page behavior in one classic script.
-// Loaded (deferred) after writings-manifest.js; assumes globals
-// `writingsManifest` and optionally `Lenis` (CDN, typeof-guarded).
-// See AGENTS.md "scripts/script.js" before editing — subsystems share
-// module-level state and some references are forward-only.
+// scripts/home-preview.js — section 3 of the former scripts/script.js monolith (#14),
+// split along its original section banners with NO behaviour change.
+// Classic scripts loaded in the order listed in index.html; top-level
+// const/let/function bindings are shared across them (the DOM refs and
+// section state below keep their original owners/names), and every
+// cross-section call happens at event/boot time after all files have
+// executed — boot is last, in scripts/home-boot.js. Shared-state
+// ownership is documented in AGENTS.md ("scripts/script.js" section).
 //
-// Map (in file order):
-//   1. Writing data ....... loadWritings/sortEntries/fetchPostBody
-//   2. Month nav .......... buildMonthNav + left-rail click handler
-//   3. Preview overlay .... sessions, open/close/minimize, dock tabs,
-//                           drag-reorder, sessionStorage, preview Lenis
-//   4. Post links ......... prefetch + click-to-preview delegation
-//   5. Month list ......... renderMonth/transitionToMonth, wheel/touch paging
-//   6. Pill nav ........... movePill/placePill, drag+flick physics,
-//                           two-finger/trackpad swipe (switchPill)
-//   7. Boot ............... loadWritings(), restore tabs, ?openPost= link
-
-const nav = document.getElementById("pill-nav");
-const pillBg = nav.querySelector(".pill-bg");
-const aboutView = document.getElementById("about-view");
-const writingView = document.getElementById("writing-view");
-const writingContent = document.getElementById("writing-content");
-const monthNav = document.getElementById("month-nav");
-const monthNavList = document.getElementById("month-nav-list");
-const previewOverlay = document.getElementById("preview-overlay");
-const previewCard = previewOverlay.querySelector(".preview-card");
-const previewDock = document.getElementById("preview-dock");
-const desktopPreview = window.matchMedia("(min-width: 881px)");
-const previewRed = document.getElementById("preview-red");
-const previewYellow = document.getElementById("preview-yellow");
-const previewGreen = document.getElementById("preview-green");
-const previewPath = document.getElementById("preview-path");
-const previewNarration = document.getElementById("preview-narration");
-
-// --- 1. writing data: manifest → sorted months, fragment fetching ---
-
-let months = [];
-
-function monthLabelFromFolder(folderName, monthStyle = "long") {
-  const [year, month] = folderName.split("-");
-  const date = new Date(Number(year), Number(month) - 1, 1);
-  return date.toLocaleString("en-US", {
-    month: monthStyle,
-    year: "numeric",
-  });
-}
-
-function stripLeadingComment(text) {
-  const match = text.match(/^\s*<!--[\s\S]*?-->\s*\n([\s\S]*)$/);
-  return match ? match[1].trim() : text.trim();
-}
-
-function sortEntries(entries) {
-  const parseDate = (d) => {
-    const [mm, dd, yyyy] = d.split("-").map(Number);
-    return new Date(yyyy, mm - 1, dd);
-  };
-  return entries.slice().sort((a, b) => {
-    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-    if (a.order != null && b.order != null) {
-      return a.order - b.order;
-    }
-    if (a.order != null) return -1;
-    if (b.order != null) return 1;
-    return parseDate(b.date) - parseDate(a.date);
-  });
-}
-
-function loadWritings() {
-  const monthsData = writingsManifest.map(({ folder, posts }) => {
-    const entries = posts
-      .filter((post) => !post.draft)
-      .map((post) => ({
-        title: post.title,
-        date: post.date,
-        excerpt: post.excerpt,
-        pinned: !!post.pinned,
-        order: post.order,
-        folder,
-        filename: post.file,
-      }));
-
-    return {
-      folder,
-      label: monthLabelFromFolder(folder),
-      entries: sortEntries(entries),
-    };
-  });
-
-  return monthsData
-    .filter(({ entries }) => entries.length > 0)
-    .sort((a, b) => b.folder.localeCompare(a.folder));
-}
-
-const ARTICLE_CREDIT_HTML = `<p class="article-credit">This article was written with <a href="https://cordelia.ink" target="_blank" rel="noopener">Cordelia</a>, where the text you write is the text you see.</p><p class="narration-credit">The text is mine, but the voice is not. The speech is generated using <a href="https://speechify.ai" target="_blank" rel="noopener">Speechify AI</a>.</p>`;
-
-// Every off-site link opens a new tab, so following one never replaces
-// the portfolio tab. Same-site links and in-page anchors (pill nav,
-// footnotes) are exempt: they don't leave the site. The apex/www pair
-// both count as this site (the canonical domain is www… — see DOMAIN in
-// build.js) whichever host served the page, so a cross-link between
-// posts authored with an absolute own-domain URL stays same-tab even
-// when the apex and www hosts differ.
-const OWN_HOSTS = new Set(["owencmcgrath.com", "www.owencmcgrath.com"]);
-
-function isSameSiteLink(link) {
-  try {
-    const url = new URL(link.href);
-    return url.origin === location.origin || OWN_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function openLinksInNewTab(container) {
-  container.querySelectorAll('a[href]:not([href^="#"])').forEach((link) => {
-    if (isSameSiteLink(link)) return;
-    link.target = "_blank";
-    link.rel = "noopener";
-  });
-}
-
-const postBodyCache = new Map();
-
-function fetchPostBody(entry) {
-  const url = `content/${entry.folder}/${entry.filename}`;
-  if (!postBodyCache.has(url)) {
-    const request = (async () => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Couldn't load post: ${res.status}`);
-      return stripLeadingComment(await res.text());
-    })();
-    postBodyCache.set(url, request);
-    // A failed prefetch or preview must be retryable.
-    request.catch(() => postBodyCache.delete(url));
-  }
-  return postBodyCache.get(url);
-}
-
-// --- 2. month nav (left rail on desktop, bottom rail on mobile) ---
-
-let monthIndex = 0;
-const sidebarMonthCount = 6;
-
-function buildMonthNav() {
-  const items = months
-    .slice(0, sidebarMonthCount)
-    .map((month, i) => {
-      const shortLabel = monthLabelFromFolder(month.folder, "short");
-      return `<li><a href="#" data-month-index="${i}">
-        <span class="month-nav-label">${month.label}</span>
-        <span class="month-nav-label-short">${shortLabel}</span>
-      </a></li>`;
-    })
-    .join("");
-  monthNavList.innerHTML = items;
-  updateMonthNavActive();
-}
-
-function updateMonthNavActive() {
-  monthNavList.querySelectorAll("a").forEach((link) => {
-    const isActive = Number(link.dataset.monthIndex) === monthIndex;
-    link.classList.toggle("active", isActive);
-    if (isActive) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
-  });
-}
-
-monthNav.addEventListener("click", (e) => {
-  e.preventDefault();
-  const link = e.target.closest("a");
-  if (!link) return;
-  const targetIndex = parseInt(link.dataset.monthIndex, 10);
-  if (targetIndex === monthIndex || transitioning) return;
-  const direction = targetIndex > monthIndex ? "down" : "up";
-  transitionToMonth(targetIndex, direction);
-});
+// Preview overlay: sessions, stoplights, minimize dock, narration ties.
 
 // --- 3. preview overlay: sessions, stoplights, minimize dock ---
 
@@ -303,7 +136,7 @@ function runScriptsIn(container) {
 // Each loaded preview body gets its own Lenis instance wrapped on the
 // (nested) .preview-body scroller; the homepage itself never scrolls, so
 // its wheel-to-change-month behavior is untouched. A single rAF loop
-// drives whichever preview is active, mirroring the post pages' ticker.
+// drives whichever preview is active, mirroring the post pages' rAF loop.
 let previewRafId = null;
 function rafPreviewLenis(time) {
   previewRafId = null;
@@ -448,6 +281,49 @@ function cancelPreviewRestoreAnimations() {
   previewRestoreAnimations = [];
 }
 
+// While a preview is open it is a modal dialog (#11): the page behind it
+// is inert (not focusable/clickable) where supported. The keydown trap
+// below is the fallback for browsers without inert. Removed in
+// slidePreviewDown before focus returns to opener/dock.
+function setPreviewBackgroundInert(on) {
+  [nav, document.querySelector("main"), monthNav, previewDock].forEach(
+    (el) => {
+      if (el && "inert" in el) el.inert = on;
+    },
+  );
+}
+
+// Focus trap (#11): Tab/Shift+Tab cycle within the preview card
+// (stoplights, narration, focusable post content). Starting from the
+// card itself (programmatic focus on open), Tab falls through to the
+// first focusable, Shift+Tab wraps to the last.
+previewCard.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !previewOpen) return;
+  const focusable = Array.from(
+    previewCard.querySelectorAll(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => el.getClientRects().length);
+  if (!focusable.length) {
+    e.preventDefault();
+    previewCard.focus({ preventScroll: true });
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (
+    e.shiftKey &&
+    (document.activeElement === first ||
+      document.activeElement === previewCard)
+  ) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
 function showPreview(session, { animate = true } = {}) {
   cancelPreviewRestoreAnimations();
   // Remove any closed bodies left behind if a new preview interrupts closing.
@@ -503,6 +379,12 @@ function showPreview(session, { animate = true } = {}) {
     previewCard.style.transition = "";
   }
   previewOpen = true;
+  // Modal dialog labelling (#11): screen readers announce the open
+  // article by title; the background is inert while open (removed in
+  // slidePreviewDown, the common close/minimize path, before focus is
+  // restored to the opener or the dock restore button).
+  previewCard.setAttribute("aria-label", session.entry.title);
+  setPreviewBackgroundInert(true);
   showLoadedPreview(session);
   session.body.style.scrollBehavior = "auto";
   session.body.scrollTop = session.scrollTop;
@@ -548,6 +430,8 @@ async function openPreview(entry, opener = document.activeElement, options = {})
 }
 
 function slidePreviewDown() {
+  // Un-inert before closePreview/minimizePreview move focus back out.
+  setPreviewBackgroundInert(false);
   cancelPreviewRestoreAnimations();
   previewOverlay.classList.add("closing");
   previewOverlay.classList.remove("open");
@@ -840,549 +724,3 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && previewOpen) closePreview();
 });
 
-// --- 4. post links: hover/focus prefetch, click opens preview ---
-
-function entryForPostLink(link) {
-  const idx = parseInt(link.dataset.entryIndex, 10);
-  return months[monthIndex]?.entries[idx];
-}
-
-function prefetchPreview(e) {
-  const link = e.target.closest(".post-link");
-  if (!link || (e.relatedTarget && link.contains(e.relatedTarget))) return;
-  const entry = entryForPostLink(link);
-  if (entry) fetchPostBody(entry).catch(() => {});
-}
-
-writingContent.addEventListener("mouseover", prefetchPreview);
-writingContent.addEventListener("focusin", prefetchPreview);
-
-writingContent.addEventListener("click", (e) => {
-  const link = e.target.closest(".post-link");
-  if (!link) return;
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-  e.preventDefault();
-  const entry = entryForPostLink(link);
-  if (entry) openPreview(entry, link);
-});
-
-// --- 5. month list rendering + slide transitions + wheel/touch paging ---
-
-function buildMonthHtml() {
-  // Post links deliberately carry no target="_blank": they're same-site,
-  // plain clicks are intercepted into the preview above, ctrl/cmd/middle
-  // clicks still open a new tab natively, and with JS off the link simply
-  // navigates same-tab to the standalone page.
-  const month = months[monthIndex];
-  const itemsHtml = month.entries
-    .map(
-      (entry, i) => `
-                    <li>
-                        <a href="writings/${entry.folder}/${entry.filename}" class="post-link" data-entry-index="${i}">${entry.title}</a>
-                        <span class="date">${entry.date}</span>
-                        <p class="excerpt">${entry.excerpt}</p>
-                    </li>`,
-    )
-    .join("");
-
-  return `
-                    <h1>${month.label}</h1>
-                    <ul>${itemsHtml}</ul>
-                `;
-}
-
-function renderMonth() {
-  writingContent.innerHTML = buildMonthHtml();
-
-  writingView.classList.remove("view-fade");
-  void writingView.offsetWidth;
-  writingView.classList.add("view-fade");
-
-  if (!monthNavList.children.length) {
-    buildMonthNav();
-  } else {
-    updateMonthNavActive();
-  }
-}
-
-let transitioning = false;
-let monthTransition;
-
-function resetMonthTransition() {
-  monthTransition?.abort();
-  monthTransition = null;
-  transitioning = false;
-  writingContent.classList.remove("slide-out-up", "slide-out-down", "slide-in-up", "slide-in-down");
-}
-
-function transitionToMonth(newIndex, direction) {
-  if (transitioning || newIndex === monthIndex) return;
-  transitioning = true;
-  monthTransition = new AbortController();
-  const listenerOptions = { once: true, signal: monthTransition.signal };
-
-  const outClass = direction === "down" ? "slide-out-up" : "slide-out-down";
-  const inClass = direction === "down" ? "slide-in-up" : "slide-in-down";
-
-  writingContent.classList.remove("slide-in-up", "slide-in-down");
-  writingContent.classList.add(outClass);
-
-  writingContent.addEventListener(
-    "animationend",
-    () => {
-      monthIndex = newIndex;
-      writingContent.innerHTML = buildMonthHtml();
-      writingContent.classList.remove(outClass);
-      writingContent.classList.add(inClass);
-      updateMonthNavActive();
-
-      writingContent.addEventListener("animationend", resetMonthTransition, listenerOptions);
-    },
-    listenerOptions,
-  );
-}
-
-let scrollLocked = false;
-function goToMonth(direction) {
-  if (writingView.hidden || previewOpen || scrollLocked || transitioning) return;
-
-  if (direction === "down" && monthIndex < months.length - 1) {
-    transitionToMonth(monthIndex + 1, "down");
-    scrollLocked = true;
-    setTimeout(() => (scrollLocked = false), 700);
-  } else if (direction === "up" && monthIndex > 0) {
-    transitionToMonth(monthIndex - 1, "up");
-    scrollLocked = true;
-    setTimeout(() => (scrollLocked = false), 700);
-  }
-}
-
-function handleWheel(e) {
-  if (e.deltaY > 20) goToMonth("down");
-  else if (e.deltaY < -20) goToMonth("up");
-}
-
-window.addEventListener("wheel", handleWheel, { passive: true });
-let touchStartX = null;
-let touchStartY = null;
-window.addEventListener(
-  "touchstart",
-  (e) => {
-    if (
-      previewOpen ||
-      nav.contains(e.target) ||
-      monthNav.contains(e.target) ||
-      previewDock.contains(e.target) ||
-      e.touches.length !== 1
-    ) {
-      touchStartX = null;
-      touchStartY = null;
-      return;
-    }
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-  },
-  { passive: true },
-);
-window.addEventListener(
-  "touchmove",
-  (e) => {
-    if (previewOpen || monthNav.contains(e.target) || previewDock.contains(e.target)) return;
-    e.preventDefault();
-  },
-  { passive: false },
-);
-window.addEventListener(
-  "touchend",
-  (e) => {
-    if (previewOpen || touchStartX === null) return;
-    const touchEndX = e.changedTouches[0].clientX;
-    const touchEndY = e.changedTouches[0].clientY;
-    const dx = touchStartX - touchEndX;
-    const dy = touchStartY - touchEndY;
-    touchStartX = null;
-    touchStartY = null;
-
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
-      switchPill(dx > 0 ? 1 : -1);
-    } else if (dy > 40) {
-      goToMonth("down");
-    } else if (dy < -40) {
-      goToMonth("up");
-    }
-  },
-  { passive: true },
-);
-
-// --- 6. pill nav: placement, click, drag/flick, swipe ---
-
-function movePill(link) {
-  pillBg.style.width = link.offsetWidth + "px";
-  pillBg.style.transform = "translateX(" + (link.offsetLeft - 6) + "px)";
-}
-
-// Position the pill with no animation. Re-enabling the transition on a
-// single rAF is racy: the callback can run before the browser has painted
-// the un-animated style, so the width/transform change gets animated from
-// the pill's initial 0-width state instead (seen in Safari on load as a
-// half-width pill). Force a reflow to commit the placement, then wait two
-// frames so at least one paint happens before transitions return.
-function placePill(link) {
-  pillBg.style.transition = "none";
-  movePill(link);
-  void pillBg.offsetWidth;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      pillBg.style.transition = "";
-    }),
-  );
-}
-
-function showView(item) {
-  const target = item === "writing" ? writingView : aboutView;
-  const other = item === "writing" ? aboutView : writingView;
-
-  // Hiding Writing cancels its animation without firing animationend.
-  if (transitioning) resetMonthTransition();
-  other.hidden = true;
-  target.hidden = false;
-
-  if (item === "writing") {
-    monthNav.hidden = false;
-    if (months.length) {
-      renderMonth();
-    } else {
-      writingContent.innerHTML = '<p class="scroll-hint">Loading writing…</p>';
-    }
-  } else {
-    monthNav.hidden = true;
-    target.classList.remove("view-fade");
-    void target.offsetWidth;
-    target.classList.add("view-fade");
-  }
-}
-
-function activatePill(link) {
-  nav.querySelectorAll("a").forEach((a) => a.classList.remove("active"));
-  link.classList.add("active");
-  movePill(link);
-  showView(link.dataset.item);
-}
-
-nav.addEventListener("click", (e) => {
-  const link = e.target.closest("a");
-  if (!link) return;
-  e.preventDefault();
-  activatePill(link);
-});
-
-// Anchors are natively draggable: a real mouse press-drag (which every
-// flick is) starts an HTML5 drag of the link on the first substantial
-// move, firing pointercancel and swallowing the rest of the gesture
-// before pointerup ever fires. Cancel dragstart so the pill owns it.
-nav.addEventListener("dragstart", (e) => e.preventDefault());
-
-// --- pill drag (iOS-style) ---
-const RUBBER = 0.15;
-const DRAG_THRESHOLD = 8;
-const MAX_OVERSHOOT = 10;
-// Release at or above this speed (px/ms, ~300px/s) counts as a flick:
-// the pill switches to the neighbouring tab in the flick's direction
-// even if it never travelled far enough to cross the midpoint. Slower
-// releases fall back to whichever tab the pill centre ended nearest,
-// and a held-still pause decays the velocity to ~0 before release.
-const FLICK_VELOCITY = 0.3;
-const FLICK_WINDOW_MS = 100;
-let dragState = null;
-let suppressClick = false;
-
-// Velocity (px/ms) across the trailing FLICK_WINDOW_MS of pointer
-// samples, ending at the release point. Samples are raw clientX, so
-// rubber-band damping at the edges doesn't shrink a flick's speed.
-function flickVelocity(samples, endX, endT) {
-  if (!samples.length) return 0;
-  let first = samples[samples.length - 1];
-  for (let i = samples.length - 1; i >= 0; i--) {
-    if (endT - samples[i].t > FLICK_WINDOW_MS) break;
-    first = samples[i];
-  }
-  const dt = endT - first.t;
-  return dt > 0 ? (endX - first.x) / dt : 0;
-}
-
-function pillBaseX() {
-  const active = nav.querySelector("a.active");
-  return active ? active.offsetLeft - 6 : 0;
-}
-
-nav.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse" && e.button !== 0) return;
-  suppressClick = false;
-  dragState = {
-    pointerId: e.pointerId,
-    startX: e.clientX,
-    baseX: pillBaseX(),
-    x: null,
-    dragging: false,
-    samples: [{ x: e.clientX, t: e.timeStamp }],
-  };
-});
-
-nav.addEventListener("pointermove", (e) => {
-  if (!dragState || e.pointerId !== dragState.pointerId) return;
-  // Record every sample (including coalesced ones a fast flick skips
-  // past) so release velocity reflects the whole trailing window.
-  const coalesced =
-    typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
-  const events = coalesced.length ? coalesced : [e];
-  for (const ev of events) {
-    dragState.samples.push({ x: ev.clientX, t: ev.timeStamp });
-  }
-  while (
-    dragState.samples.length > 2 &&
-    e.timeStamp - dragState.samples[0].t > FLICK_WINDOW_MS
-  ) {
-    dragState.samples.shift();
-  }
-  const dx = e.clientX - dragState.startX;
-  if (!dragState.dragging) {
-    if (Math.abs(dx) < DRAG_THRESHOLD) return;
-    dragState.dragging = true;
-    nav.classList.add("dragging");
-    pillBg.style.transition = "none";
-    try {
-      nav.setPointerCapture(e.pointerId);
-    } catch {
-      // Pointer already inactive/released — drag still works without capture.
-    }
-  }
-  const links = nav.querySelectorAll("a");
-  const min = links[0].offsetLeft - 6;
-  const max = links[links.length - 1].offsetLeft - 6;
-  const raw = dragState.baseX + dx;
-  let x;
-  if (raw < min) {
-    x = Math.max(min - (min - raw) * RUBBER, min - MAX_OVERSHOOT);
-  } else if (raw > max) {
-    x = Math.min(max + (raw - max) * RUBBER, max + MAX_OVERSHOOT);
-  } else {
-    x = raw;
-  }
-  dragState.x = x;
-  pillBg.style.transform = "translateX(" + x + "px)";
-});
-
-function endDrag(e, cancel) {
-  if (!dragState || (e && e.pointerId !== dragState.pointerId)) return;
-  const wasDragging = dragState.dragging;
-  const x = dragState.x;
-  const velocity =
-    !cancel && e
-      ? flickVelocity(dragState.samples, e.clientX, e.timeStamp)
-      : 0;
-  const flickDx = e ? e.clientX - dragState.startX : 0;
-  dragState = null;
-
-  const links = Array.from(nav.querySelectorAll("a"));
-  const active = nav.querySelector("a.active");
-  const activeIdx = links.indexOf(active);
-  // A flick goes to the tab in its direction — or stays put when flicked
-  // past the edge tab, springing home instead of rubber-banding outward.
-  const flickTarget =
-    Math.abs(velocity) >= FLICK_VELOCITY
-      ? links[activeIdx + (velocity > 0 ? 1 : -1)] || active
-      : null;
-
-  if (!wasDragging) {
-    // Too quick for a pointermove to register a drag, but fast and far
-    // enough to be a flick: switch now, and swallow the click the
-    // release would otherwise fire on the link under the pointer.
-    if (
-      !cancel &&
-      flickTarget &&
-      flickTarget !== active &&
-      Math.abs(flickDx) >= DRAG_THRESHOLD
-    ) {
-      suppressClick = true;
-      activatePill(flickTarget);
-    }
-    return;
-  }
-  suppressClick = true;
-  nav.classList.remove("dragging");
-  pillBg.style.transition = "";
-
-  if (cancel) {
-    movePill(active);
-    return;
-  }
-
-  let best = flickTarget;
-  if (!best) {
-    const pillCenter = x + pillBg.offsetWidth / 2;
-    let bestDist = Infinity;
-    links.forEach((a) => {
-      const dist = Math.abs(a.offsetLeft + a.offsetWidth / 2 - pillCenter);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = a;
-      }
-    });
-  }
-
-  if (best && best !== active) {
-    active.classList.remove("active");
-    best.classList.add("active");
-    movePill(best);
-    showView(best.dataset.item);
-  } else {
-    movePill(active);
-  }
-}
-
-nav.addEventListener("pointerup", (e) => endDrag(e, false));
-nav.addEventListener("pointercancel", (e) => endDrag(e, true));
-
-nav.addEventListener(
-  "click",
-  (e) => {
-    if (!suppressClick) return;
-    e.preventDefault();
-    e.stopPropagation();
-    suppressClick = false;
-  },
-  true,
-);
-
-// --- two-finger horizontal swipe (pill nav) ---
-let touchTwoStart = null;
-let touchTwoLast = null;
-let lastSwipeWheel = 0;
-
-function switchPill(dir) {
-  const links = Array.from(nav.querySelectorAll("a"));
-  const idx = links.findIndex((a) => a.classList.contains("active"));
-  const target = idx + dir;
-  if (idx === -1 || target < 0 || target >= links.length) return;
-  activatePill(links[target]);
-}
-
-function twoTouchMidpoint(touches) {
-  return {
-    x: (touches[0].clientX + touches[1].clientX) / 2,
-    y: (touches[0].clientY + touches[1].clientY) / 2,
-  };
-}
-
-window.addEventListener(
-  "touchstart",
-  (e) => {
-    if (previewOpen) return;
-    if (e.touches.length === 2) {
-      touchTwoStart = twoTouchMidpoint(e.touches);
-      touchTwoLast = touchTwoStart;
-      touchStartX = null; // suppress single-finger swipe
-      touchStartY = null;
-    }
-  },
-  { passive: true },
-);
-
-window.addEventListener(
-  "touchmove",
-  (e) => {
-    if (!touchTwoStart || e.touches.length !== 2) return;
-    touchTwoLast = twoTouchMidpoint(e.touches);
-  },
-  { passive: true },
-);
-
-window.addEventListener(
-  "touchend",
-  (e) => {
-    if (previewOpen) {
-      touchTwoStart = null;
-      touchTwoLast = null;
-      return;
-    }
-    if (!touchTwoStart || e.touches.length >= 2) return;
-    const dx = touchTwoLast.x - touchTwoStart.x;
-    const dy = touchTwoLast.y - touchTwoStart.y;
-    touchTwoStart = null;
-    touchTwoLast = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
-      switchPill(dx < 0 ? 1 : -1);
-    }
-  },
-  { passive: true },
-);
-
-window.addEventListener(
-  "wheel",
-  (e) => {
-    if (previewOpen) return;
-    const absX = Math.abs(e.deltaX);
-    const absY = Math.abs(e.deltaY);
-    if (absX > 30 && absX > absY) {
-      const now = Date.now();
-      if (now - lastSwipeWheel < 500) return;
-      lastSwipeWheel = now;
-      switchPill(e.deltaX > 0 ? 1 : -1);
-    }
-  },
-  { passive: true },
-);
-
-// --- 7. boot: load data, restore dock tabs, ?openPost= deep link ---
-
-months = loadWritings();
-restorePreviewTabs();
-
-const openPostParam = new URLSearchParams(window.location.search).get(
-  "openPost",
-);
-
-if (openPostParam) {
-  history.replaceState(null, "", window.location.pathname);
-}
-
-if (openPostParam) {
-  const [targetFolder, targetFile] = openPostParam.split(":");
-  const targetMonthIdx = months.findIndex((m) =>
-    m.entries.some(
-      (e) => e.folder === targetFolder && e.filename === targetFile,
-    ),
-  );
-
-  if (targetMonthIdx !== -1) {
-    monthIndex = targetMonthIdx;
-    nav
-      .querySelectorAll("a")
-      .forEach((a) =>
-        a.classList.toggle("active", a.dataset.item === "writing"),
-      );
-    aboutView.hidden = true;
-    writingView.hidden = false;
-    monthNav.hidden = false;
-    renderMonth();
-
-    const targetEntry = months[targetMonthIdx].entries.find(
-      (e) => e.folder === targetFolder && e.filename === targetFile,
-    );
-    if (targetEntry) openPreview(targetEntry);
-  }
-} else if (!writingView.hidden) {
-  renderMonth();
-}
-
-// The deferred script can position the pill without waiting for images.
-// Re-place it once loading settles (and on resize) so a measurement taken
-// before fonts/layout stabilize corrects itself instead of staying wrong.
-placePill(nav.querySelector("a.active"));
-window.addEventListener("load", () =>
-  placePill(nav.querySelector("a.active")),
-);
-document.fonts?.ready.then(() => placePill(nav.querySelector("a.active")));
-window.addEventListener("resize", () =>
-  placePill(nav.querySelector("a.active")),
-);

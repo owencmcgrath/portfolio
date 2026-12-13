@@ -44,6 +44,7 @@ module.exports = [
       ".htmlvalidate.js",
       ".lighthouserc.cjs",
       "e2e/**/*.js",
+      "tests/**/*.js",
     ],
     ...commonJs,
   },
@@ -51,7 +52,7 @@ module.exports = [
     // writings-manifest.js runs in the browser AND is require()d by
     // Node (its CommonJS shim is behind a typeof guard), so it needs
     // both global sets.
-    files: ["scripts/writings-manifest.js"],
+    files: ["scripts/writings-manifest.js", "scripts/writing-helpers.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
@@ -60,35 +61,233 @@ module.exports = [
     rules: { ...js.configs.recommended.rules },
   },
   {
-    files: ["scripts/script.js"],
-    // Cross-script and CDN globals: writings-manifest.js declares
-    // writingsManifest as a top-level const in an earlier classic
-    // script; Lenis comes from the jsDelivr CDN script tag;
-    // resetNarrationUI/pauseNarration/restoreNarration are exposed
-    // on window by narration.js.
+    files: ["scripts/home-data.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
     languageOptions: {
       ...browserScript.languageOptions,
       globals: {
         ...browserScript.languageOptions.globals,
         writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
         Lenis: "readonly",
         resetNarrationUI: "readonly",
         pauseNarration: "readonly",
         restoreNarration: "readonly",
+
+      },
+    },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(ARTICLE_CREDIT_HTML|aboutView|desktopPreview|fetchPostBody|loadWritings|monthNav|monthNavList|months|nav|openLinksInNewTab|pillBg|previewCard|previewDock|previewGreen|previewNarration|previewOverlay|previewPath|previewRed|previewYellow|writingContent|writingView)$" }] },
+  },
+  {
+    files: ["scripts/home-month-nav.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        monthNav: "writable",
+        monthNavList: "writable",
+        months: "writable",
+        nav: "writable",
+        transitionToMonth: "writable",
+        transitioning: "writable",
+      },
+    },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(buildMonthNav|monthIndex|updateMonthNavActive)$" }] },
+  },
+  {
+    files: ["scripts/home-preview.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        ARTICLE_CREDIT_HTML: "writable",
+        desktopPreview: "writable",
+        endDrag: "writable",
+        fetchPostBody: "writable",
+        monthNav: "writable",
+        months: "writable",
+        nav: "writable",
+        openLinksInNewTab: "writable",
+        previewCard: "writable",
+        previewDock: "writable",
+        previewGreen: "writable",
+        previewNarration: "writable",
+        previewOverlay: "writable",
+        previewPath: "writable",
+        previewRed: "writable",
+        previewYellow: "writable",
+      },
+    },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(openPreview|previewOpen|restorePreviewTabs)$" }] },
+  },
+  {
+    files: ["scripts/home-post-links.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        fetchPostBody: "writable",
+        monthIndex: "writable",
+        months: "writable",
+        openPreview: "writable",
+        writingContent: "writable",
+      },
+    },
+    rules: { ...browserScript.rules },
+  },
+  {
+    files: ["scripts/home-month-list.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        buildMonthNav: "writable",
+        monthIndex: "writable",
+        monthNav: "writable",
+        monthNavList: "writable",
+        months: "writable",
+        nav: "writable",
+        previewDock: "writable",
+        previewOpen: "writable",
+        switchPill: "writable",
+        updateMonthNavActive: "writable",
+        writingContent: "writable",
+        writingView: "writable",
+      },
+    },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(renderMonth|resetMonthTransition|touchStartX|touchStartY|transitionToMonth|transitioning)$" }] },
+  },
+  {
+    files: ["scripts/home-pill-nav.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        aboutView: "writable",
+        monthNav: "writable",
+        months: "writable",
+        nav: "writable",
+        pillBg: "writable",
+        previewOpen: "writable",
+        renderMonth: "writable",
+        resetMonthTransition: "writable",
+        touchStartX: "writable",
+        touchStartY: "writable",
+        transitioning: "writable",
+        writingContent: "writable",
+        writingView: "writable",
+      },
+    },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(endDrag|placePill|switchPill|syncPillTabs)$" }] },
+  },
+  {
+    files: ["scripts/home-boot.js"],
+    // Cross-file lexical globals (#14): top-level bindings declared in
+    // the other home-*.js classic scripts, loaded in banner order.
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        writingsManifest: "readonly",
+        monthLabelFromFolder: "readonly",
+        stripLeadingComment: "readonly",
+        sortEntries: "readonly",
+        flickVelocity: "readonly",
+        SITE_CONFIG: "readonly",
+        Lenis: "readonly",
+        resetNarrationUI: "readonly",
+        pauseNarration: "readonly",
+        restoreNarration: "readonly",
+        aboutView: "writable",
+        loadWritings: "writable",
+        monthIndex: "writable",
+        monthNav: "writable",
+        months: "writable",
+        nav: "writable",
+        openPreview: "writable",
+        placePill: "writable",
+        renderMonth: "writable",
+        restorePreviewTabs: "writable",
+        syncPillTabs: "writable",
+        writingView: "writable",
       },
     },
     rules: { ...browserScript.rules },
   },
   {
     files: ["scripts/smooth-scroll.js"],
-    // gsap / ScrollTrigger / Lenis are CDN script-tag globals.
+    // Lenis is a CDN script-tag global.
     languageOptions: {
       ...browserScript.languageOptions,
       globals: {
         ...browserScript.languageOptions.globals,
-        gsap: "readonly",
-        ScrollTrigger: "readonly",
         Lenis: "readonly",
+        SITE_CONFIG: "readonly",
       },
     },
     rules: { ...browserScript.rules },

@@ -1,9 +1,9 @@
 // scripts/smooth-scroll.js — RUNTIME script for standalone post pages
 // (loaded by post-template.html), NOT a build script. Sets up Lenis
-// smooth scrolling driven by GSAP's ticker, routes in-page anchors
-// through Lenis, and forces off-site links into new tabs. All three
-// libraries (gsap, ScrollTrigger, Lenis) are CDN globals, typeof-guarded
-// below. See AGENTS.md.
+// smooth scrolling driven by a plain rAF loop (the same pattern the
+// home-page preview uses in script.js — no GSAP/ScrollTrigger needed),
+// routes in-page anchors through Lenis, and forces off-site links into
+// new tabs. Lenis is a CDN global, typeof-guarded below. See AGENTS.md.
 
 document.addEventListener("DOMContentLoaded", () => {
     // Every off-site link opens a new tab. Runs before the
@@ -13,7 +13,15 @@ document.addEventListener("DOMContentLoaded", () => {
     // www… — see DOMAIN in build.js) whichever host served the page,
     // so the ← Back link and absolute own-domain cross-links between
     // posts stay same-tab. Mirrors isSameSiteLink in script.js (home).
-    const OWN_HOSTS = new Set(["owencmcgrath.com", "www.owencmcgrath.com"]);
+    // Apex + www pair derived from the single-source domain (#12).
+    const OWN_HOSTS = (() => {
+        try {
+            const host = new URL(SITE_CONFIG.domain).hostname;
+            return new Set([host, host.replace(/^www\./, "")]);
+        } catch {
+            return new Set([location.hostname]);
+        }
+    })();
     const isSameSiteLink = (link) => {
         try {
             const url = new URL(link.href);
@@ -36,11 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    if (
-        typeof gsap === "undefined" ||
-        typeof ScrollTrigger === "undefined" ||
-        typeof Lenis === "undefined"
-    ) {
+    if (typeof Lenis === "undefined") {
         return;
     }
 
@@ -49,8 +53,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    gsap.registerPlugin(ScrollTrigger);
-
     // Lenis animates the native scroll position itself; the native
     // `scroll-behavior: smooth` in blogs.css would double-smooth it.
     // Reduced-motion users never reach this (returned above).
@@ -58,11 +60,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const lenis = new Lenis({ lerp: 0.1 });
 
-    lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((time) => {
-        lenis.raf(time * 1000);
-    });
-    gsap.ticker.lagSmoothing(0);
+    // Plain rAF loop, mirroring rafPreviewLenis in script.js (home
+    // previews). Lenis expects the rAF timestamp in milliseconds,
+    // which is what rAF passes directly — no *1000 conversion needed
+    // (that was GSAP ticker's seconds-based time).
+    function raf(time) {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
 
     document.querySelectorAll('a[href^="#"]').forEach((link) => {
         link.addEventListener("click", (event) => {

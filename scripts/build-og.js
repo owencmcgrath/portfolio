@@ -18,6 +18,8 @@
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
+const SITE_CONFIG = require("./site-config.js");
+const SITE_HOST = new URL(SITE_CONFIG.domain).hostname;
 
 const ROOT = path.join(__dirname, "..");
 const FORCE = process.argv.includes("--force");
@@ -78,6 +80,23 @@ function baseSvg() {
   );
 }
 
+// Write only when bytes change (#15): generated .og.jpg files are tracked
+// in git, so unconditional rewrites churn the tree (and mtimes) on every
+// build. Compare rendered bytes with the existing file; skip identical.
+function writeIfChanged(outPath, buffer) {
+  if (fs.existsSync(outPath)) {
+    const existing = fs.readFileSync(outPath);
+    if (existing.equals(buffer)) {
+      console.log(`skip ${path.relative(ROOT, outPath)} (unchanged)`);
+      return false;
+    }
+  }
+  fs.writeFileSync(outPath, buffer);
+  const kb = (fs.statSync(outPath).size / 1024).toFixed(0);
+  console.log(`wrote ${path.relative(ROOT, outPath)} (${kb} KB)`);
+  return true;
+}
+
 async function homeCard() {
   // Draw the slashed zero as a path so its shape doesn't depend on build fonts.
   const card = `<svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
@@ -92,9 +111,8 @@ async function homeCard() {
   </g>
 </svg>`;
   const out = path.join(ROOT, "images", "og-portfolio.jpg");
-  await sharp(Buffer.from(card))
-    .jpeg({ quality: 90, mozjpeg: true })
-    .toFile(out);
+  const buffer = await sharp(Buffer.from(card)).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+  writeIfChanged(out, buffer);
   return out;
 }
 
@@ -124,7 +142,7 @@ function postTextSvg(title) {
   <text x="80" y="138" font-family="${FONT}" font-size="20" font-weight="600" fill="${MUTED}" letter-spacing="6">WRITINGS</text>
   ${titleLines}
   <text x="80" y="552" font-family="${FONT}" font-size="24" font-weight="600" fill="${FG}">Owen McGrath</text>
-  <text x="296" y="552" font-family="${FONT}" font-size="24" font-weight="400" fill="${MUTED}">· owencmcgrath.com</text>
+  <text x="296" y="552" font-family="${FONT}" font-size="24" font-weight="400" fill="${MUTED}">· ${SITE_HOST}</text>
 </svg>`;
 }
 
@@ -148,26 +166,21 @@ async function postCards() {
         console.log(`skip ${path.relative(ROOT, existing)} (hand-made asset)`);
         continue;
       }
-      // Always rewrite our own generated .og.jpg so title edits propagate.
-      await sharp(baseSvg())
+      // Rewrite our own generated .og.jpg only when its bytes change, so
+      // title edits propagate without dirtying tracked files every build.
+      const buffer = await sharp(baseSvg())
         .composite([{ input: Buffer.from(postTextSvg(post.title)), left: 0, top: 0 }])
         .jpeg({ quality: 82, mozjpeg: true })
-        .toFile(out);
-      written.push(out);
+        .toBuffer();
+      if (writeIfChanged(out, buffer)) written.push(out);
     }
   }
   return written;
 }
 
 (async () => {
-  const home = await homeCard();
-  const kb = (Buffer.byteLength(fs.readFileSync(home)) / 1024).toFixed(0);
-  console.log(`wrote ${path.relative(ROOT, home)} (${kb} KB)`);
-  const posts = await postCards();
-  for (const p of posts) {
-    const size = (fs.statSync(p).size / 1024).toFixed(0);
-    console.log(`wrote ${path.relative(ROOT, p)} (${size} KB)`);
-  }
+  await homeCard();
+  await postCards();
 })().catch((err) => {
   console.error(err);
   process.exit(1);

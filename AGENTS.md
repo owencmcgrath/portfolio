@@ -35,9 +35,10 @@ worth of runtime behavior:
 | `npm run og` | `node scripts/build-og.js`: regenerate OG card images |
 | `npm run narration` | `node scripts/build-narration.js`: generate missing/stale article narration MP3s via Speechify (needs `SPEECHIFY_API_KEY`, env or gitignored `.env`); `--dry-run` prints the extraction/chunking plan |
 | `npm run check` | Syntax-check every JS file (`node --check`) |
+| `npm test` | `node:test` unit tests (`tests/`) for the pure build/browser helpers in `scripts/build-lib.js` + `scripts/writing-helpers.js`; runs in CI after the syntax check |
 | `npm run serve` | `python3 -m http.server 8000` for local preview (run `build:pages` first) |
 
-No unit-test suite exists (Playwright browser tests in `e2e/` plus the CI
+Unit tests in `tests/` (`node:test`, `npm test`) pin the extracted pure helpers (sort/date/escape/validate/OG-priority); Playwright browser tests in `e2e/` plus the CI
 smoke/HTML/Lighthouse checks below are not a substitute for the Ardia pass).
 `npm run build` + eyeballing the diff of
 generated output is **not** sufficient verification on its own: every change
@@ -253,14 +254,24 @@ Source files:
 - `post-template.html` — post page template with `{{PLACEHOLDER}}` tokens
 - `content/<YYYY-MM>/*.html` — article body **fragments** (see "Adding a post")
 - `scripts/writings-manifest.js` — post registry: title/date/excerpt/draft/order/pinned (schema documented at top of file)
-- `scripts/script.js` — **all** home-page behavior in one 1,100-line file (see below)
-- `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis + GSAP); **not** a build script despite living in `scripts/`
+- `scripts/build-lib.js` — build-side pure helpers extracted from `build.js`
+  (#13): escaping, JSON-LD, date conversion, OG lookup, manifest validation,
+  writing-list rendering, sitemap. Required by `build.js`, unit-tested, never
+  shipped to the browser
+- `scripts/writing-helpers.js` — pure browser helpers extracted from
+  `scripts/script.js` (#13: month labels, sortEntries, comment stripping,
+  flick velocity), loaded by `index.html` before `script.js` as a classic
+  script and also require()-able by `tests/` (dual shim)
+- `tests/` — `node:test` unit suites for `build-lib.js` + `writing-helpers.js`
+  (`npm test`); a sort-parity test pins build-time vs runtime list order
+- `scripts/script.js` — **all** remaining home-page behavior in one file (see below)
+- `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis driven by a plain rAF loop, mirroring the preview's `rafPreviewLenis` in script.js — no GSAP/ScrollTrigger); **not** a build script despite living in `scripts/`
 - `scripts/narration.js` — runtime narration UI + playback shared by preview + standalone pages; round button flips play (idle/paused) ↔ waveform (playing, pause glyph on hover/focus) via `aria-pressed`, emits a bubbling `narration:toggle` event, and drives one shared `<audio>` element over the build-time MP3s (src stamped per button: `data-narration-src` by script.js/build.js, else derived from `data-article-key`). Exposes `window.resetNarrationUI()` (also stops audio), `window.pauseNarration()` (pauses keeping position) and `window.restoreNarration(button, time)` (re-shows a button paused at a saved time), all typeof-guarded, and emits a bubbling `narration:state` event (`{state, articleKey, currentTime}`) on every play/pause/end/error/stop. script.js keeps that state per preview session and ties it to the stoplights: red/Escape/backdrop close stops and clears the place, green pauses keeping the place (also persisted in sessionStorage so the same-tab expand + back-link return resumes there), and yellow minimize keeps playing — a restored playing session is not reset, and the minimized dock tab shows a speaker icon (plus a "(narration playing)" aria-label qualifier) only while its session plays. A newly opened different article still starts idle
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
 - `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
 - `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
 - `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
-- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis`/`gsap` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
+- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
 - `playwright.config.js` + `e2e/site.spec.js` — browser tests driving the real flows (pill/month switching, preview open/minimize/restore/close, `?openPost` deep link, standalone footnotes/narration/back-link) against `dist/` on an ephemeral python server; add new JS files (incl. specs) to the `check` script list
 - `.github/workflows/scorecard.yml` — weekly OpenSSF Scorecard (SARIF to code scanning + published results), informational only, not a required check
 - `.github/pull_request_template.md` — PR checklist mirroring the Definition of done below
@@ -280,11 +291,17 @@ Source files:
 `npm run build` = `build-og.js` → `build-images.js` → `build-narration.js` → `build.js --production`
 
 1. **build-og.js** writes `images/og-portfolio.jpg` (home card) and
-   `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`).
-   A hand-made `<base>.og.{png,jpg,jpeg,webp}` that is **not** the generated
-   `.og.jpg` is preserved unless `--force`. Note `build.js`'s
-   `findOgImage()` prefers `.png` first — a stale handmade `.png` shadows
-   the generated `.og.jpg`.
+   `content/<folder>/<base>.og.jpg` per manifest post (skip `draft: true`),
+   **write-if-changed**: cards render to buffers and are only written when
+   bytes differ (unchanged cards log `skip (unchanged)` and keep their
+   mtime — tracked `.og.jpg` files no longer churn on every rebuild; a
+   one-time rewrite may still occur when sharp's bytes drift from the
+   committed files). A hand-made `<base>.og.{png,jpeg,webp}` is preserved
+   unless `--force` (generation skips that post). Selection is the
+   inverse trap of before (#15): generated `.og.jpg` **wins** in
+   `findOgImage` (now in `scripts/build-lib.js`); if hand-made assets also
+   exist for the same post the build warns that they are shadowed. To use
+   a hand-made card instead, delete the generated `.og.jpg`.
 2. **build-images.js** generates `-300w/-600w/-900w.avif` derivatives for
    (a) the manual allowlist `RESPONSIVE_IMAGES` (currently just the
    light + dark about-page headshots — add an entry when a standalone
@@ -310,13 +327,39 @@ Source files:
    keyless CI reuses the committed MP3s. MP3s ship to `dist/content/…`
    via the existing non-HTML copy; same-origin audio is allowed by the
    pages' CSP `default-src 'self'` (no `media-src` needed).
-4. **build.js** — non-production: writes pages to `writings/` in-tree.
+4. **build.js** — first runs fail-fast manifest/content validation
+   (`validateManifest`, aggregated errors, exit 1 before any output is
+   written — in production, before `dist/` is wiped): required
+   file/title/date/excerpt, real `MM-DD-YYYY` dates matching the folder
+   month, fragment exists, no duplicate entries, fragments contain no
+   `<html>/<head>/<body>/<h1>` (the template supplies them), and fragment
+   `<img>`s exist beside the fragment with non-empty `alt`. Drafts are
+   validated too. A missing fragment mid-generation is a hard error, not
+   warn-and-skip. Non-production: writes pages to `writings/` in-tree.
    Production (`--production`): wipes `dist/`, copies only `publicPaths`
    (edit that list when adding a new public file!), filters out `content/`
-   HTML fragments, then writes generated pages to `dist/writings/` **and**
+   HTML fragments and the `RESPONSIVE_IMAGES` source masters from
+   `scripts/build-images.js` (build inputs only — pages reference their
+   `-300w/-600w/-900w` derivatives; `content/` masters still ship as
+   `<img src>` fallbacks), then writes generated pages to `dist/writings/` **and**
    copies each fragment to `dist/content/<folder>/<file>` (the preview
    overlay fetches fragments at runtime — this copy is load-bearing).
-   Always writes `sitemap.xml` to the output dir.
+   Production also replaces the `<!--BUILD:WRITING_LIST-->` token in
+   `dist/index.html` with a build-time rendered list of every non-draft
+   post (`buildWritingListHtml`, sort parity with script.js
+   `loadWritings`/`sortEntries` — keep in sync), so posts are linkable
+   with JS off (a `<noscript>` style in `index.html` unhides
+   `#writing-view`); non-production leaves the token and script.js
+   renders as before. Production then **fingerprints + minifies**
+   first-party CSS/JS (#16): esbuild transform (no bundling), content-hash
+   filenames (`styles/<name>.<hash8>.css`, `scripts/<name>.<hash8>.js`),
+   references rewritten in all generated/copied HTML, originals removed —
+   deterministic (same bytes → same hash). `vercel.json` serves
+   `/styles/(.*)` and `/scripts/(.*)` with year-long immutable
+   `Cache-Control`; HTML stays revalidating and no unhashed file remains
+   under those paths in `dist/`. Non-production preview is untouched and
+   keeps referencing source files. Always writes `sitemap.xml` to the
+   output dir.
 
 ## Adding a post (the common task)
 
@@ -357,36 +400,48 @@ Source files:
    generated `<slug>.og.jpg` (+ any source images). Do **not** commit
    `writings/`, `dist/`, `sitemap.xml`, or `*-<n>w` derivatives (gitignored).
 
-## scripts/script.js — the monolith (handle with care)
+## Home-page scripts — the former `script.js` monolith, split (#14)
 
-One file, five subsystems, shared module-level state, several forward
-references that only work because calls happen after definitions
-(e.g. `transitioning`, `reduceMotion`). **Do not move code between
-subsystems or rename state without reading the whole file.** There are no
-tests; a careless edit breaks interactions silently. Section banners in
-the file mark the areas:
+The old ~1,400-line `scripts/script.js` is split along its original
+section banners into classic scripts loaded by `index.html` in this
+order (defer preserves it): `scripts/home-data.js` (§1 DOM refs +
+writing data: `loadWritings`/`fetchPostBody`, `postBodyCache`,
+same-site link helpers) → `scripts/home-month-nav.js` (§2 month rail)
+→ `scripts/home-preview.js` (§3 preview overlay/sessions/dock/Lenis;
+owns `previewSessions`, `activePreview`, `previewOpen`,
+`previewRafId`, `narrationPlaces`) → `scripts/home-post-links.js` (§4
+prefetch/click delegation) → `scripts/home-month-list.js` (§5
+render/transitions, `transitioning`, `scrollLocked`, wheel/touch/
+keyboard month paging) → `scripts/home-pill-nav.js` (§6 pill
+placement/drag/flick/swipe, tab keyboard; owns drag state) →
+`scripts/home-boot.js` (§7 boot last: `months = loadWritings()`,
+restore tabs, `?openPost=` deep link, pill placement listeners).
+Pure helpers live in `scripts/writing-helpers.js` (loaded before
+`home-data.js`).
 
-1. **Writing data** — `loadWritings()`, `sortEntries()`, `fetchPostBody()`
-   (fetches `content/<folder>/<file>`, cached in `postBodyCache` Map,
-   strips leading comment).
-2. **Month list + nav** — `renderMonth()`, `transitionToMonth()`,
-   wheel/touch month switching (`goToMonth`), left-rail month nav.
-3. **Preview overlay** — sessions Map keyed `<folder>/<file>`, open/close/
-   minimize, dock tabs (`addPreviewTab`, drag reorder `attachTabReorder`),
-   sessionStorage persistence (`previewStorageKey`), per-preview Lenis.
-4. **Pill nav** — click + drag/flick physics (`flickVelocity`,
-   `placePill`), two-finger & trackpad-horizontal swipe (`switchPill`).
-5. **Boot** — `months = loadWritings()`, restore tabs, `?openPost=<folder>:<file>`
-   deep link (used by post pages' back-link), pill placement on load/resize.
+**How the split stays safe:** there are no modules/`init()` calls to
+reorder — top-level `const`/`let`/`function` bindings are shared
+lexical globals across classic scripts, declarations keep their
+original owner file, and every cross-file call happens inside an
+event handler or in boot (last), after all files have executed.
+**Do not** add top-level calls in §§2–6 that touch another section's
+bindings (TDZ ReferenceErrors), and do not rename/move state between
+files without checking eslint's per-file `globals` in
+`eslint.config.js` (each home file declares the bindings owned by the
+others). The assembled bodies are byte-identical to the pre-split
+monolith (verified at split time); why-comments moved verbatim with
+their code. The `node:test` suites pin the pure helpers; the
+Playwright suite + Ardia pass are the regression gate for the
+interaction wiring — run both after touching any home-*.js file.
 
-DOM contract: element IDs/classes in `index.html` (`#pill-nav`, `#about-view`,
-`#writing-view`, `#writing-content`, `#month-nav`, `#preview-overlay`,
-`#preview-dock`, stoplights `#preview-red/-yellow/-green`, `#preview-path`,
-`#preview-narration`)
-and CSS class hooks are load-bearing — script.js queries them at top level,
-so renaming an ID breaks the whole page. Globals assumed: `writingsManifest`
-(loaded before script.js) and `Lenis` (CDN; guarded with `typeof` checks —
-preserve the guards).
+DOM contract: element IDs/classes in `index.html` (`#pill-nav`,
+`#about-view`, `#writing-view`, `#writing-content`, `#month-nav`,
+`#preview-overlay`, `#preview-dock`, stoplights `#preview-red/-yellow/-green`,
+`#preview-path`, `#preview-narration`) and CSS class hooks are
+load-bearing — `home-data.js` queries them at top level, so renaming
+an ID breaks the whole page. Globals assumed: `writingsManifest` and
+`siteConfig` (loaded before the home files) and `Lenis` (CDN; guarded
+with `typeof` checks — preserve the guards).
 
 ## Gotchas / invariants
 
@@ -400,21 +455,32 @@ preserve the guards).
   stays in the `.preview-body` chrome block in `styles.css`, and the post
   container/back-link stays in `blogs.css`. The new file needs no
   `build.js` change — `publicPaths` already copies the whole `styles/` dir.
-- **Bio strings are duplicated in `index.html`**: description/jobTitle/
-  og/twitter/JSON-LD repeat the same sentences ~5 times. Update all.
-- **CSP meta tag** is duplicated verbatim in `index.html` and
-  `post-template.html` (plus security headers in `vercel.json`). Change
-  all three deliberately; `script-src` allowlists the CDNs (jsDelivr,
-  Vercel insights) — new external scripts need CSP changes.
-- **Domain** `https://www.owencmcgrath.com` is hardcoded in `build.js`
-  (`DOMAIN`) and throughout `index.html` meta/canonical/JSON-LD. Keep in sync.
-- **Cordelia article credit + Speechify narration credit** are appended
-  in two places that must match: `ARTICLE_CREDIT_HTML` in script.js
-  (previews) and the hardcoded `<p class="article-credit">` /
-  `<p class="narration-credit">` in `post-template.html` (standalone
-  pages). The narration credit discloses the AI voice
+- **Site strings are single-sourced in `scripts/site-config.js`**
+  (`SITE_CONFIG`: domain, CSP, bio description, site/job titles, article
+  credit HTML; dual browser-global + CommonJS like the manifest). Meta/
+  JSON-LD in `index.html` and the CSP/credit in `post-template.html` carry
+  `{{TOKEN}}` placeholders (canonical/og/JSON-LD domain, description,
+  og/twitter title+description, `{{CSP}}` metas, `{{ARTICLE_CREDIT}}`)
+  that `build.js` replaces from the config — post pages in both modes,
+  `index.html`/`robots.txt` in production only (the source preview shows
+  literal tokens in invisible meta tags and has no effective meta CSP;
+  the build fails if a token survives or if `vercel.json`'s
+  `Content-Security-Policy` response header differs from `SITE_CONFIG.csp`
+  — the header is what actually enforces `frame-ancestors`). The visible
+  bio lede in `index.html` is prose content, intentionally left literal.
+  `script-src` allowlists the CDNs (jsDelivr, Vercel insights) — new
+  external scripts need CSP changes in `site-config.js` + `vercel.json`
+  (the assertion fails the build until both match). The Cordelia article
+  credit + Speechify narration credit come from `articleCreditHtml` for
+  both previews (`ARTICLE_CREDIT_HTML` in script.js) and standalone pages
+  (`{{ARTICLE_CREDIT}}`); the narration credit discloses the AI voice
   (speechify.ai) — credits live outside fragments, so narration
-  extraction never reads them aloud.
+  extraction never reads them aloud. `'unsafe-inline'` stays in the CSP
+  for trusted, self-authored inline fragment scripts/styles — that is
+  the trust boundary (hashing them out is a separate stretch goal).
+  Runtime helpers duplicated between script.js and smooth-scroll.js
+  (new-tab links, anchor scrolling) were deliberately NOT deduped in
+  #12 — deferred as too invasive for that PR; revisit with #14.
 - Every off-site link opens in a new tab (`target=_blank rel=noopener`),
   applied at runtime by `openLinksInNewTab()` (home) and smooth-scroll.js
   (posts); same-site links and in-page `#anchors` are exempt — don't
