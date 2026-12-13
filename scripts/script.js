@@ -6,7 +6,7 @@
 //
 // Map (in file order):
 //   1. Writing data ....... loadWritings/sortEntries/fetchPostBody
-//   2. Month nav .......... buildMonthNav + right-rail click handler
+//   2. Month nav .......... buildMonthNav + left-rail click handler
 //   3. Preview overlay .... sessions, open/close/minimize, dock tabs,
 //                           drag-reorder, sessionStorage, preview Lenis
 //   4. Post links ......... prefetch + click-to-preview delegation
@@ -137,7 +137,7 @@ function fetchPostBody(entry) {
   return postBodyCache.get(url);
 }
 
-// --- 2. month nav (right rail on desktop, bottom rail on mobile) ---
+// --- 2. month nav (left rail on desktop, bottom rail on mobile) ---
 
 let monthIndex = 0;
 const sidebarMonthCount = 6;

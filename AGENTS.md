@@ -370,7 +370,7 @@ the file mark the areas:
    (fetches `content/<folder>/<file>`, cached in `postBodyCache` Map,
    strips leading comment).
 2. **Month list + nav** — `renderMonth()`, `transitionToMonth()`,
-   wheel/touch month switching (`goToMonth`), right-rail month nav.
+   wheel/touch month switching (`goToMonth`), left-rail month nav.
 3. **Preview overlay** — sessions Map keyed `<folder>/<file>`, open/close/
    minimize, dock tabs (`addPreviewTab`, drag reorder `attachTabReorder`),
    sessionStorage persistence (`previewStorageKey`), per-preview Lenis.

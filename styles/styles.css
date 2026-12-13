@@ -857,10 +857,10 @@ h1 {
     }
 }
 
-/* --- month nav: right rail on desktop, bottom rail on mobile --- */
+/* --- month nav: left rail on desktop, bottom rail on mobile --- */
 .month-nav {
     position: fixed;
-    right: 48px;
+    left: 48px;
     top: 50%;
     transform: translateY(-50%);
     z-index: 2;
@@ -875,7 +875,6 @@ h1 {
 }
 .month-nav li a {
     display: flex;
-    flex-direction: row-reverse;
     align-items: center;
     gap: 10px;
     font-size: 13px;
@@ -891,12 +890,16 @@ h1 {
 .month-nav li a::before {
     content: "";
     display: inline-block;
+    /* Before the label, left-aligned; the margin reserves the active
+       dash's extra 16px so every label starts at the same x. */
     width: 16px;
     height: 1px;
+    margin-right: 16px;
     background: currentColor;
     transition:
         width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
         height 0.2s ease,
+        margin-right 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
         background 0.2s ease;
 }
 .month-nav li a.active {
@@ -907,6 +910,7 @@ h1 {
 .month-nav li a.active::before {
     width: 32px;
     height: 2px;
+    margin-right: 0;
     background: var(--heading);
 }
 .month-nav li a:not(.active):hover {
@@ -960,6 +964,7 @@ h1 {
         align-self: end;
         width: 1px;
         height: 16px;
+        margin-right: 0;
         transition:
             height 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
             width 0.2s ease,
