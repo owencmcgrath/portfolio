@@ -83,6 +83,103 @@ function findOgImage(folder, file) {
   return null;
 }
 
+// Fail-fast manifest/content validation (#9): aggregate every problem and
+// exit non-zero BEFORE any output is written (in production this runs
+// before dist/ is wiped), so a broken manifest can never ship a partial
+// site. Drafts are validated too — structural errors in a draft are author
+// mistakes, not intentional omissions. Kept a plain function returning an
+// errors array so the #13 test layer can unit-test it once extracted.
+function validateManifest(manifest, root) {
+  const errors = [];
+  if (!Array.isArray(manifest)) {
+    return ["writings-manifest: expected an array of { folder, posts }"];
+  }
+  const seen = new Set();
+  for (const month of manifest) {
+    const folder = month?.folder;
+    if (typeof folder !== "string" || !/^\d{4}-\d{2}$/.test(folder)) {
+      errors.push(`manifest: folder ${JSON.stringify(folder)} must match YYYY-MM`);
+      continue;
+    }
+    if (!Array.isArray(month.posts)) {
+      errors.push(`${folder}: posts must be an array`);
+      continue;
+    }
+    for (const post of month.posts) {
+      const label = `${folder}/${post?.file || "(missing file)"}`;
+      for (const field of ["file", "title", "date", "excerpt"]) {
+        if (typeof post?.[field] !== "string" || !post[field].trim()) {
+          errors.push(`${label}: missing or empty required field "${field}"`);
+        }
+      }
+      if (typeof post?.file === "string" && post.file) {
+        const key = `${folder}/${post.file}`;
+        if (seen.has(key)) errors.push(`${key}: duplicate manifest entry`);
+        seen.add(key);
+      }
+      // Date must be a real MM-DD-YYYY calendar date in the folder's month.
+      if (typeof post?.date === "string" && post.date.trim()) {
+        const m = post.date.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (!m) {
+          errors.push(`${label}: date "${post.date}" must match MM-DD-YYYY`);
+        } else {
+          const [, mm, dd, yyyy] = m;
+          const d = new Date(Date.UTC(+yyyy, +mm - 1, +dd));
+          const isReal =
+            d.getUTCFullYear() === +yyyy &&
+            d.getUTCMonth() === +mm - 1 &&
+            d.getUTCDate() === +dd;
+          if (!isReal) {
+            errors.push(`${label}: date "${post.date}" is not a real calendar date`);
+          } else if (`${yyyy}-${mm}` !== folder) {
+            errors.push(
+              `${label}: date "${post.date}" does not fall in folder "${folder}"`,
+            );
+          }
+        }
+      }
+      if (typeof post?.file !== "string" || !post.file) continue;
+      const fragmentPath = path.join(root, "content", folder, post.file);
+      if (!fs.existsSync(fragmentPath)) {
+        errors.push(`${label}: fragment not found at content/${folder}/${post.file}`);
+        continue;
+      }
+      const fragment = fs.readFileSync(fragmentPath, "utf8");
+      // Fragments are body-only: the template supplies html/head/body and
+      // the <h1> title. <header> must not match — [\s>] after the name.
+      if (/<(html|head|body|h1)[\s>]/i.test(fragment)) {
+        errors.push(
+          `${label}: fragment contains <html>/<head>/<body>/<h1> — template supplies structure and title`,
+        );
+      }
+      for (const imgTag of fragment.matchAll(/<img\b[^>]*>/gi)) {
+        const tag = imgTag[0];
+        const src = (tag.match(/\bsrc="([^"]+)"/) || [])[1];
+        const alt = (tag.match(/\balt="([^"]*)"/) || [])[1];
+        if (alt === undefined || !alt.trim()) {
+          errors.push(`${label}: <img src="${src || "?"}"> missing non-empty alt`);
+        }
+        if (src && !/^(https?:|data:|\/)/i.test(src)) {
+          const imgPath = path.join(path.dirname(fragmentPath), src);
+          if (!fs.existsSync(imgPath)) {
+            errors.push(`${label}: <img src="${src}"> not found beside fragment`);
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+const manifestErrors = validateManifest(writingsManifest, ROOT);
+if (manifestErrors.length > 0) {
+  console.error(
+    `Manifest/content validation failed (${manifestErrors.length} problem(s)):`,
+  );
+  for (const err of manifestErrors) console.error(`  - ${err}`);
+  process.exit(1);
+}
+
 if (production) {
   fs.rmSync(OUTPUT, { recursive: true, force: true });
   fs.mkdirSync(OUTPUT, { recursive: true });
@@ -145,8 +242,12 @@ for (const month of writingsManifest) {
 
     const srcPath = path.join(ROOT, "content", folder, post.file);
     if (!fs.existsSync(srcPath)) {
-      console.warn(`Skipping ${folder}/${post.file}: no file at ${srcPath}`);
-      continue;
+      // Unreachable: validateManifest() above fails the build on a missing
+      // fragment before any output is written. Kept as a hard error (not
+      // warn-and-skip, which silently shipped a missing page) in case the
+      // file disappears between validation and generation.
+      console.error(`Missing fragment (validation should have caught): ${srcPath}`);
+      process.exit(1);
     }
 
     const bodyHtml = fs.readFileSync(srcPath, "utf8").trim();

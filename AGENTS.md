@@ -310,7 +310,15 @@ Source files:
    keyless CI reuses the committed MP3s. MP3s ship to `dist/content/…`
    via the existing non-HTML copy; same-origin audio is allowed by the
    pages' CSP `default-src 'self'` (no `media-src` needed).
-4. **build.js** — non-production: writes pages to `writings/` in-tree.
+4. **build.js** — first runs fail-fast manifest/content validation
+   (`validateManifest`, aggregated errors, exit 1 before any output is
+   written — in production, before `dist/` is wiped): required
+   file/title/date/excerpt, real `MM-DD-YYYY` dates matching the folder
+   month, fragment exists, no duplicate entries, fragments contain no
+   `<html>/<head>/<body>/<h1>` (the template supplies them), and fragment
+   `<img>`s exist beside the fragment with non-empty `alt`. Drafts are
+   validated too. A missing fragment mid-generation is a hard error, not
+   warn-and-skip. Non-production: writes pages to `writings/` in-tree.
    Production (`--production`): wipes `dist/`, copies only `publicPaths`
    (edit that list when adding a new public file!), filters out `content/`
    HTML fragments and the `RESPONSIVE_IMAGES` source masters from
