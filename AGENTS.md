@@ -385,36 +385,48 @@ Source files:
    generated `<slug>.og.jpg` (+ any source images). Do **not** commit
    `writings/`, `dist/`, `sitemap.xml`, or `*-<n>w` derivatives (gitignored).
 
-## scripts/script.js — the monolith (handle with care)
+## Home-page scripts — the former `script.js` monolith, split (#14)
 
-One file, five subsystems, shared module-level state, several forward
-references that only work because calls happen after definitions
-(e.g. `transitioning`, `reduceMotion`). **Do not move code between
-subsystems or rename state without reading the whole file.** The pure helpers are pinned by `node:test`
-(`npm test`); a careless edit breaks interactions silently. Section banners in
-the file mark the areas:
+The old ~1,400-line `scripts/script.js` is split along its original
+section banners into classic scripts loaded by `index.html` in this
+order (defer preserves it): `scripts/home-data.js` (§1 DOM refs +
+writing data: `loadWritings`/`fetchPostBody`, `postBodyCache`,
+same-site link helpers) → `scripts/home-month-nav.js` (§2 month rail)
+→ `scripts/home-preview.js` (§3 preview overlay/sessions/dock/Lenis;
+owns `previewSessions`, `activePreview`, `previewOpen`,
+`previewRafId`, `narrationPlaces`) → `scripts/home-post-links.js` (§4
+prefetch/click delegation) → `scripts/home-month-list.js` (§5
+render/transitions, `transitioning`, `scrollLocked`, wheel/touch/
+keyboard month paging) → `scripts/home-pill-nav.js` (§6 pill
+placement/drag/flick/swipe, tab keyboard; owns drag state) →
+`scripts/home-boot.js` (§7 boot last: `months = loadWritings()`,
+restore tabs, `?openPost=` deep link, pill placement listeners).
+Pure helpers live in `scripts/writing-helpers.js` (loaded before
+`home-data.js`).
 
-1. **Writing data** — `loadWritings()`, `sortEntries()`, `fetchPostBody()`
-   (fetches `content/<folder>/<file>`, cached in `postBodyCache` Map,
-   strips leading comment).
-2. **Month list + nav** — `renderMonth()`, `transitionToMonth()`,
-   wheel/touch month switching (`goToMonth`), left-rail month nav.
-3. **Preview overlay** — sessions Map keyed `<folder>/<file>`, open/close/
-   minimize, dock tabs (`addPreviewTab`, drag reorder `attachTabReorder`),
-   sessionStorage persistence (`previewStorageKey`), per-preview Lenis.
-4. **Pill nav** — click + drag/flick physics (`flickVelocity`,
-   `placePill`), two-finger & trackpad-horizontal swipe (`switchPill`).
-5. **Boot** — `months = loadWritings()`, restore tabs, `?openPost=<folder>:<file>`
-   deep link (used by post pages' back-link), pill placement on load/resize.
+**How the split stays safe:** there are no modules/`init()` calls to
+reorder — top-level `const`/`let`/`function` bindings are shared
+lexical globals across classic scripts, declarations keep their
+original owner file, and every cross-file call happens inside an
+event handler or in boot (last), after all files have executed.
+**Do not** add top-level calls in §§2–6 that touch another section's
+bindings (TDZ ReferenceErrors), and do not rename/move state between
+files without checking eslint's per-file `globals` in
+`eslint.config.js` (each home file declares the bindings owned by the
+others). The assembled bodies are byte-identical to the pre-split
+monolith (verified at split time); why-comments moved verbatim with
+their code. The `node:test` suites pin the pure helpers; the
+Playwright suite + Ardia pass are the regression gate for the
+interaction wiring — run both after touching any home-*.js file.
 
-DOM contract: element IDs/classes in `index.html` (`#pill-nav`, `#about-view`,
-`#writing-view`, `#writing-content`, `#month-nav`, `#preview-overlay`,
-`#preview-dock`, stoplights `#preview-red/-yellow/-green`, `#preview-path`,
-`#preview-narration`)
-and CSS class hooks are load-bearing — script.js queries them at top level,
-so renaming an ID breaks the whole page. Globals assumed: `writingsManifest`
-(loaded before script.js) and `Lenis` (CDN; guarded with `typeof` checks —
-preserve the guards).
+DOM contract: element IDs/classes in `index.html` (`#pill-nav`,
+`#about-view`, `#writing-view`, `#writing-content`, `#month-nav`,
+`#preview-overlay`, `#preview-dock`, stoplights `#preview-red/-yellow/-green`,
+`#preview-path`, `#preview-narration`) and CSS class hooks are
+load-bearing — `home-data.js` queries them at top level, so renaming
+an ID breaks the whole page. Globals assumed: `writingsManifest` and
+`siteConfig` (loaded before the home files) and `Lenis` (CDN; guarded
+with `typeof` checks — preserve the guards).
 
 ## Gotchas / invariants
 
