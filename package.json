@@ -4,7 +4,7 @@
   "private": true,
   "description": "Static portfolio site for Owen McGrath (owencmcgrath.com). See AGENTS.md.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "og": "node scripts/build-og.js",

@@ -68,7 +68,7 @@ until that check passes on the latest `main`-based head (admins included, no
 bypass actors). If you rename the workflow/job, update the ruleset's required
 context to match or the gate silently stops applying. Steps added to the
 `build` job are gated automatically; a *new job* needs its own required
-context added to the ruleset or it will not block merges. Node 20 (see `.nvmrc`).
+context added to the ruleset or it will not block merges. Node 24 (see `.nvmrc`).
 
 ## Testing / verification — Ardia required
 
@@ -270,8 +270,8 @@ Source files:
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
 - `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
 - `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
-- `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
-- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
+- `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` were pinned to the last Node-20-compatible majors (10.x / 0.15.x) until the Node 24 bump — newer majors (11.x / 0.16.x) require Node ≥22 (html-validate 11: `^22.22.0 || >=24.8.0`), so never bump them past what `.nvmrc` provides
+- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22 — no longer blocked by the Node 24 pin, but bump separately); ESLint 10.x needs ^20.19 || ^22.13 || >=24
 - `playwright.config.js` + `e2e/site.spec.js` — browser tests driving the real flows (pill/month switching, preview open/minimize/restore/close, `?openPost` deep link, standalone footnotes/narration/back-link) against `dist/` on an ephemeral python server; add new JS files (incl. specs) to the `check` script list
 - `.github/workflows/scorecard.yml` — weekly OpenSSF Scorecard (SARIF to code scanning + published results), informational only, not a required check
 - `.github/pull_request_template.md` — PR checklist mirroring the Definition of done below
