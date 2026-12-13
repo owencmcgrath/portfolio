@@ -81,13 +81,11 @@ module.exports = [
   },
   {
     files: ["scripts/smooth-scroll.js"],
-    // gsap / ScrollTrigger / Lenis are CDN script-tag globals.
+    // Lenis is a CDN script-tag global.
     languageOptions: {
       ...browserScript.languageOptions,
       globals: {
         ...browserScript.languageOptions.globals,
-        gsap: "readonly",
-        ScrollTrigger: "readonly",
         Lenis: "readonly",
       },
     },

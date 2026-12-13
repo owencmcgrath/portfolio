@@ -123,7 +123,15 @@ async function main() {
   console.log("Done building image derivatives.");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Only run when executed directly (`node scripts/build-images.js`, as the
+// build chain does). build.js require()s this file to read
+// RESPONSIVE_IMAGES for its production-copy filter; running main() on
+// require would regenerate derivatives as a side effect of every build.
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { RESPONSIVE_IMAGES };

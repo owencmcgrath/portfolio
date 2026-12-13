@@ -254,13 +254,13 @@ Source files:
 - `content/<YYYY-MM>/*.html` — article body **fragments** (see "Adding a post")
 - `scripts/writings-manifest.js` — post registry: title/date/excerpt/draft/order/pinned (schema documented at top of file)
 - `scripts/script.js` — **all** home-page behavior in one 1,100-line file (see below)
-- `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis + GSAP); **not** a build script despite living in `scripts/`
+- `scripts/smooth-scroll.js` — runtime script for standalone post pages (Lenis driven by a plain rAF loop, mirroring the preview's `rafPreviewLenis` in script.js — no GSAP/ScrollTrigger); **not** a build script despite living in `scripts/`
 - `scripts/narration.js` — runtime narration UI + playback shared by preview + standalone pages; round button flips play (idle/paused) ↔ waveform (playing, pause glyph on hover/focus) via `aria-pressed`, emits a bubbling `narration:toggle` event, and drives one shared `<audio>` element over the build-time MP3s (src stamped per button: `data-narration-src` by script.js/build.js, else derived from `data-article-key`). Exposes `window.resetNarrationUI()` (also stops audio), `window.pauseNarration()` (pauses keeping position) and `window.restoreNarration(button, time)` (re-shows a button paused at a saved time), all typeof-guarded, and emits a bubbling `narration:state` event (`{state, articleKey, currentTime}`) on every play/pause/end/error/stop. script.js keeps that state per preview session and ties it to the stoplights: red/Escape/backdrop close stops and clears the place, green pauses keeping the place (also persisted in sessionStorage so the same-tab expand + back-link return resumes there), and yellow minimize keeps playing — a restored playing session is not reset, and the minimized dock tab shows a speaker icon (plus a "(narration playing)" aria-label qualifier) only while its session plays. A newly opened different article still starts idle
 - `scripts/build-og.js`, `scripts/build-images.js`, `scripts/build-narration.js` — build steps (see pipeline)
 - `scripts/smoke-dist.js` — CI/local smoke test for a production `dist/` build (see Commands); add new JS files like it to the `check` script's explicit list or they escape syntax-checking
 - `.htmlvalidate.js` — html-validate config for CI; validates generated pages only (`dist/index.html`, `dist/writings/**`), never raw fragments (they aren't standalone documents) — the one sanctioned inline-`<style>`-in-fragment is suppressed by targeted disable comment in that fragment, not by disabling the rule globally
 - `.lighthouserc.cjs` — Lighthouse CI budgets (performance ≥0.75, accessibility/best-practices/SEO ≥0.90, median of 3 runs) over home + every published post; reports upload as the `dist` CI artifact. `html-validate`/`@lhci/cli` versions are pinned to the last Node-20-compatible majors (10.x / 0.15.x) — newer majors require Node ≥22, so bumping them means bumping `.nvmrc` too
-- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis`/`gsap` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
+- `eslint.config.js` + `.stylelintrc.cjs` — lint configs (`npm run lint`): ESLint recommended correctness rules (browser scripts vs CommonJS build scripts have separate global sets; CDN globals like `Lenis` declared there) and Stylelint *correctness-only* rules (unknown properties, invalid hex, duplicate selectors — no formatting rules; `.editorconfig` owns indent). Stylelint is pinned to 16.x (18 needs Node ≥22); ESLint 10.x needs ^20.19
 - `playwright.config.js` + `e2e/site.spec.js` — browser tests driving the real flows (pill/month switching, preview open/minimize/restore/close, `?openPost` deep link, standalone footnotes/narration/back-link) against `dist/` on an ephemeral python server; add new JS files (incl. specs) to the `check` script list
 - `.github/workflows/scorecard.yml` — weekly OpenSSF Scorecard (SARIF to code scanning + published results), informational only, not a required check
 - `.github/pull_request_template.md` — PR checklist mirroring the Definition of done below
@@ -313,7 +313,10 @@ Source files:
 4. **build.js** — non-production: writes pages to `writings/` in-tree.
    Production (`--production`): wipes `dist/`, copies only `publicPaths`
    (edit that list when adding a new public file!), filters out `content/`
-   HTML fragments, then writes generated pages to `dist/writings/` **and**
+   HTML fragments and the `RESPONSIVE_IMAGES` source masters from
+   `scripts/build-images.js` (build inputs only — pages reference their
+   `-300w/-600w/-900w` derivatives; `content/` masters still ship as
+   `<img src>` fallbacks), then writes generated pages to `dist/writings/` **and**
    copies each fragment to `dist/content/<folder>/<file>` (the preview
    overlay fetches fragments at runtime — this copy is load-bearing).
    Always writes `sitemap.xml` to the output dir.

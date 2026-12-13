@@ -102,11 +102,22 @@ if (production) {
     "content",
   ];
   const contentDir = path.join(ROOT, "content") + path.sep;
+  // Responsive-image source masters (scripts/build-images.js
+  // RESPONSIVE_IMAGES) are build inputs only: pages reference their
+  // -300w/-600w/-900w derivatives, never the masters, so don't ship them
+  // (~1.4 MB of headshots). Deliberately tied to that allowlist, NOT a
+  // broad *.avif filter — content/ masters are referenced as <img src>
+  // fallbacks and must keep shipping.
+  const { RESPONSIVE_IMAGES } = require("./scripts/build-images.js");
+  const responsiveMasters = new Set(
+    RESPONSIVE_IMAGES.map((p) => path.resolve(ROOT, p)),
+  );
   for (const publicPath of publicPaths) {
     fs.cpSync(path.join(ROOT, publicPath), path.join(OUTPUT, publicPath), {
       recursive: true,
       filter: (src) => {
         if (path.basename(src).startsWith(".")) return false;
+        if (responsiveMasters.has(path.resolve(src))) return false;
         // Published HTML fragments are copied below for the preview overlay.
         const isFragment =
           src.startsWith(contentDir) && path.extname(src).toLowerCase() === ".html";

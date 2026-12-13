@@ -303,7 +303,7 @@ function runScriptsIn(container) {
 // Each loaded preview body gets its own Lenis instance wrapped on the
 // (nested) .preview-body scroller; the homepage itself never scrolls, so
 // its wheel-to-change-month behavior is untouched. A single rAF loop
-// drives whichever preview is active, mirroring the post pages' ticker.
+// drives whichever preview is active, mirroring the post pages' rAF loop.
 let previewRafId = null;
 function rafPreviewLenis(time) {
   previewRafId = null;
