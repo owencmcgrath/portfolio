@@ -4,7 +4,7 @@
   "private": true,
   "description": "Static portfolio site for Owen McGrath (owencmcgrath.com). See AGENTS.md.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "og": "node scripts/build-og.js",
@@ -16,7 +16,7 @@
     "test:e2e": "playwright test",
     "check": "node --check build.js && node --check scripts/home-data.js && node --check scripts/home-month-nav.js && node --check scripts/home-preview.js && node --check scripts/home-post-links.js && node --check scripts/home-month-list.js && node --check scripts/home-pill-nav.js && node --check scripts/home-boot.js && node --check scripts/smooth-scroll.js && node --check scripts/narration.js && node --check scripts/writings-manifest.js && node --check scripts/site-config.js && node --check scripts/build-lib.js && node --check scripts/writing-helpers.js && node --check scripts/build-og.js && node --check scripts/build-images.js && node --check scripts/build-narration.js && node --check scripts/smoke-dist.js && node --check .htmlvalidate.js && node --check .lighthouserc.cjs && node --check eslint.config.js && node --check .stylelintrc.cjs && node --check playwright.config.js && node --check e2e/site.spec.js && node --check tests/build-lib.test.js && node --check tests/writing-helpers.test.js",
     "serve": "python3 -m http.server 8000",
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "sharp": "^0.35.6"

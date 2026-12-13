@@ -13,7 +13,7 @@ npm run serve          # python3 -m http.server 8000 after build:pages
 npm run check          # syntax-check all JS
 ```
 
-Requires Node 20 (`.nvmrc`). Deployed on Vercel (`vercel.json`:
+Requires Node 24 (`.nvmrc`). Deployed on Vercel (`vercel.json`:
 `npm run build` → `dist/`).
 
 ## Layout
