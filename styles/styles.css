@@ -875,7 +875,6 @@ h1 {
 }
 .month-nav li a {
     display: flex;
-    flex-direction: row-reverse;
     align-items: center;
     gap: 10px;
     font-size: 13px;
@@ -891,6 +890,8 @@ h1 {
 .month-nav li a::before {
     content: "";
     display: inline-block;
+    /* After the label: the dash sits immediately to the right of the words. */
+    order: 1;
     width: 16px;
     height: 1px;
     background: currentColor;
