@@ -19,11 +19,11 @@
     "test": "node --test tests/"
   },
   "dependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@lhci/cli": "^0.15.1",
+    "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.66.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
