@@ -16,6 +16,7 @@ const {
   findOgImage,
   validateManifest,
   buildSitemap,
+  buildLlmsTxt,
 } = require("../scripts/build-lib.js");
 const { sortEntries } = require("../scripts/writing-helpers.js");
 
@@ -166,4 +167,28 @@ test("validateManifest flags missing img file and empty alt", () => {
   const text = errors.join("\n");
   assert.match(text, /missing non-empty alt/);
   assert.match(text, /nope\.png"> not found beside fragment/);
+});
+
+test("buildLlmsTxt lists non-draft posts newest-first with absolute URLs", () => {
+  const manifest = [
+    { folder: "2026-07", posts: [{ file: "a.html", title: "Old", date: "07-01-2026", excerpt: "old one" }] },
+    {
+      folder: "2026-12",
+      posts: [
+        { file: "b.html", title: "New", date: "12-05-2026", excerpt: "new\none" },
+        { file: "d.html", title: "Draft", date: "12-09-2026", excerpt: "x", draft: true },
+      ],
+    },
+  ];
+  const txt = buildLlmsTxt(manifest, {
+    domain: "https://example.com",
+    jobTitle: "TPM",
+    bioDescription: "Bio.",
+  });
+  assert.match(txt, /^# Owen McGrath\n/);
+  assert.ok(txt.includes("https://example.com/owen-mcgrath-resume.pdf"));
+  assert.ok(!txt.includes("Draft"));
+  const newIdx = txt.indexOf("- [New](https://example.com/writings/2026-12/b.html) (2026-12-05): new one");
+  const oldIdx = txt.indexOf("- [Old](https://example.com/writings/2026-07/a.html) (2026-07-01): old one");
+  assert.ok(newIdx > 0 && oldIdx > newIdx);
 });

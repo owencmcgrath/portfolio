@@ -277,7 +277,9 @@ Source files:
 - `.github/pull_request_template.md` — PR checklist mirroring the Definition of done below
 - `LICENSE` — MIT (portfolio code may be reused with attribution)
 - `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check; for SHA-pinned actions it bumps SHA + version comment together)
-- `build.js` — post-page + sitemap generator, production copy to `dist/`
+- `build.js` — post-page + sitemap + `llms.txt` generator, production copy to `dist/`
+- `llms.txt` (generated, gitignored like `sitemap.xml`) — plain-text index for AI agents (#50, llmstxt.org): bio, résumé/profile links, then every non-draft post newest-first with ISO date, excerpt and absolute URL, built by `buildLlmsTxt` in `scripts/build-lib.js` from the manifest + `site-config.js`. Both page types point to it with `<link rel="describedby" href="/llms.txt">`. Index only, no per-post Markdown copies
+- `scripts/agent-copy.js` — home-page "Copy for Agents" link (bottom right, muted, `.agent-copy` in `styles.css`): copies a one-line prompt pointing an agent at `/llms.txt` and shows a "Copied" toast (`#agent-copy-toast`, `role="status"`). The five-second intro pulse is pure CSS (5 × 1s animation, collapsed by the reduced-motion rule). Shown on the About tab only (hidden via `body:has(#writing-view:not([hidden]))`). Home only — post pages already use bottom right for the narration button
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
 - `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet
 - `styles/styles.css` — home page + preview overlay chrome + dock + month nav

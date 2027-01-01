@@ -27,6 +27,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             content="{{CSP}}"
         />
         <link rel="canonical" href="{{DOMAIN}}/" />
+        <link rel="describedby" href="/llms.txt" type="text/plain" />
 
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Owen McGrath" />
@@ -324,6 +325,24 @@ and someone whose work I deeply admire. Please check out his work at https://cha
 
         <section class="preview-dock" id="preview-dock" aria-label="Minimized articles" hidden></section>
 
+        <!-- AI agents: see /llms.txt for a plain-text index of this site. -->
+        <div class="agent-copy-wrap">
+            <span
+                class="agent-copy-toast"
+                id="agent-copy-toast"
+                role="status"
+                aria-live="polite"
+            ></span>
+            <button
+                type="button"
+                class="agent-copy"
+                id="agent-copy"
+                title="Copy a prompt that points your AI agent to this site's llms.txt"
+            >
+                Copy for Agents
+            </button>
+        </div>
+
         <script defer src="scripts/writings-manifest.js"></script>
         <script
             defer
@@ -333,6 +352,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         ></script>
         <script defer src="scripts/site-config.js"></script>
         <script defer src="scripts/narration.js"></script>
+        <script defer src="scripts/agent-copy.js"></script>
         <script defer src="scripts/writing-helpers.js"></script>
         <script defer src="scripts/home-data.js"></script>
         <script defer src="scripts/home-month-nav.js"></script>

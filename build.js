@@ -36,6 +36,7 @@ const {
   findOgImage,
   validateManifest,
   buildSitemap,
+  buildLlmsTxt,
 } = require("./scripts/build-lib.js");
 
 const manifestErrors = validateManifest(writingsManifest, ROOT);
@@ -83,6 +84,7 @@ if (production) {
     "scripts/home-boot.js",
     "scripts/smooth-scroll.js",
     "scripts/narration.js",
+    "scripts/agent-copy.js",
     "scripts/writings-manifest.js",
     "content",
   ];
@@ -250,6 +252,12 @@ for (const month of writingsManifest) {
 
 fs.writeFileSync(path.join(OUTPUT, "sitemap.xml"), buildSitemap(sitemapEntries));
 console.log(`Wrote sitemap.xml (${sitemapEntries.length} entries)`);
+
+// /llms.txt (#50): plain-text index for AI agents, linked from both page
+// types via <link rel="describedby"> and copied by the home page's
+// "Copy for Agents" link. Generated like sitemap.xml (gitignored in-tree).
+fs.writeFileSync(path.join(OUTPUT, "llms.txt"), buildLlmsTxt(writingsManifest, SITE_CONFIG));
+console.log("Wrote llms.txt");
 
 if (production) {
 // Fingerprint + minify first-party CSS/JS (#16, production only):
