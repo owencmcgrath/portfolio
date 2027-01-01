@@ -213,6 +213,31 @@ test("About tab shows paged place sections behind the rail", async ({
   await expect(about.getByRole("heading", { name: "Technical Program Manager" })).toBeVisible();
   await expect(about.locator(".cv-group").nth(1)).toBeHidden();
   await expect(about.locator(".cv-group").nth(4)).toBeHidden();
+  // Role index: numbered rows carry the dates; body date lines hidden.
+  const rows = about.locator(".cv-group:not([hidden]) .cv-index li");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText("01.");
+  await expect(rows.nth(0)).toContainText("Technical Program Manager");
+  await expect(rows.nth(0)).toContainText("June 2026 – Present");
+  await expect(about.locator(".cv-group:not([hidden]) .cv-role .cv-meta").first()).toBeHidden();
+  // Wheel mid-page scrolls content; at the bottom edge it pages.
+  await about.evaluate((el) => {
+    el.scrollTop = 300;
+  });
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 150);
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
+  await about.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.mouse.wheel(0, 150);
+  await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
+  // ArrowUp pages back once focus is off the pill tabs (Writing parity),
+  // after the slide/paging lock (700ms, like the month scroll lock) clears.
+  await page.waitForTimeout(700);
+  await page.evaluate(() => globalThis.document.activeElement?.blur());
+  await page.keyboard.press("ArrowUp");
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
   // Rail switches pages and moves aria-current.
   await page.click('#about-nav button[data-about-group="1"]');
   await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
@@ -222,6 +247,9 @@ test("About tab shows paged place sections behind the rail", async ({
   await page.click('#about-nav button[data-about-group="2"]');
   await expect(about.getByRole("heading", { name: "Pattern" })).toBeVisible();
   await expect(about.getByRole("heading", { name: "Business Analyst Intern" })).toBeVisible();
+  // Single-role page: no index, so the date line stays in the body.
+  await expect(about.locator(".cv-group:not([hidden]) .cv-index")).toHaveCount(0);
+  await expect(about.locator(".cv-group:not([hidden]) .cv-role .cv-meta")).toBeVisible();
   await page.click('#about-nav button[data-about-group="3"]');
   await expect(about.getByRole("heading", { name: "Millard North High School" })).toBeVisible();
   await page.click('#about-nav button[data-about-group="4"]');
@@ -243,4 +271,5 @@ test("llms-full.txt carries the About write-ups", async ({ page }) => {
   const text = await res.text();
   expect(text).toContain("## Experience, in Owen's words");
   expect(text).toContain("BluePrism");
+  expect(text).toContain("June 2026 – Present");
 });

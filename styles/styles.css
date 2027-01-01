@@ -538,6 +538,66 @@ h1 {
     }
 }
 
+/* --- About role index: numbered jump table built at runtime
+   (buildAboutIndexes) under the heading of each multi-role page.
+   The role dates live here now, so .has-index hides the per-role
+   .cv-meta lines under the titles; single-role pages (no index)
+   keep theirs. --- */
+.cv-index {
+    margin: 0 0 40px;
+}
+.cv-index ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+}
+.cv-index li {
+    border-bottom: 1px solid var(--border);
+}
+.cv-index a {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    padding: 10px 2px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 15px;
+}
+.cv-index a:hover {
+    color: var(--heading);
+}
+.cv-index .cv-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-width: 30px;
+}
+.cv-index .cv-title {
+    flex: 1;
+}
+.cv-index .cv-date {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.cv-group.has-index .cv-role .cv-meta {
+    display: none;
+}
+
+/* About page slides reuse the month-list keyframes. */
+.cv-group.cv-out-up {
+    animation: slide-out-to-top 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.cv-group.cv-out-down {
+    animation: slide-out-to-bottom 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.cv-group.cv-in-up {
+    animation: slide-in-from-bottom 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cv-group.cv-in-down {
+    animation: slide-in-from-top 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* --- post preview overlay (Arc-style peek) --- */
 .preview-overlay {
     position: fixed;

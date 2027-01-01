@@ -55,6 +55,8 @@ function showView(item) {
 
   // Hiding Writing cancels its animation without firing animationend.
   if (transitioning) resetMonthTransition();
+  // Same for an in-flight About page slide.
+  resetAboutPaging();
   for (const view of Object.values(views)) view.hidden = view !== target;
 
   if (item === "writing") {

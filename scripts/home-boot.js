@@ -12,6 +12,7 @@
 // --- 7. boot: load data, restore dock tabs, ?openPost= deep link ---
 
 months = loadWritings();
+buildAboutIndexes();
 restorePreviewTabs();
 
 const openPostParam = new URLSearchParams(window.location.search).get(
