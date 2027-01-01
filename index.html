@@ -106,7 +106,12 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                 #writing-view {
                     display: block !important;
                 }
-                #month-nav {
+                /* No-JS About shows every group stacked (JS pages them). */
+                #about-view .cv-group {
+                    display: block !important;
+                }
+                #month-nav,
+                #about-nav {
                     display: none;
                 }
             </style>
@@ -253,11 +258,11 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                      "Experience" section of /llms-full.txt (build.js
                      extracts this block). Plain semantic HTML only. -->
                 <section class="cv-group">
-                    <h2>Experience</h2>
+                    <h2>First National Bank of Omaha</h2>
 
                     <article class="cv-role">
                         <h3>Technical Program Manager</h3>
-                        <p class="cv-meta">First National Bank of Omaha · June 2026 – Present</p>
+                        <p class="cv-meta">June 2026 – Present</p>
                         <p>
                             I run the program moving our team's automations off
                             BluePrism and onto AWS, rebuilding them with GitHub
@@ -276,7 +281,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
 
                     <article class="cv-role">
                         <h3>Data Enablement Intern</h3>
-                        <p class="cv-meta">First National Bank of Omaha · August 2025 – June 2026</p>
+                        <p class="cv-meta">August 2025 – June 2026</p>
                         <p>
                             I partnered with business units to find processes that
                             were underperforming, work that added up to about 2,100
@@ -294,7 +299,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
 
                     <article class="cv-role">
                         <h3>Technology Intern</h3>
-                        <p class="cv-meta">First National Bank of Omaha · May 2025 – August 2025</p>
+                        <p class="cv-meta">May 2025 – August 2025</p>
                         <p>
                             I built a GitLab CI/CD pipeline in Shell and YAML that
                             helped deploy COBOL applications written in VS Code to
@@ -306,7 +311,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
 
                     <article class="cv-role">
                         <h3>Technology Intern</h3>
-                        <p class="cv-meta">First National Bank of Omaha · May 2024 – August 2024</p>
+                        <p class="cv-meta">May 2024 – August 2024</p>
                         <p>
                             My first summer at FNBO was on Salesforce: writing Apex
                             programs with 100% test coverage, and using Informatica
@@ -315,10 +320,14 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                             Performing Intern that summer.
                         </p>
                     </article>
+                </section>
+
+                <section class="cv-group" hidden>
+                    <h2>Creighton University</h2>
 
                     <article class="cv-role">
                         <h3>Research Assistant</h3>
-                        <p class="cv-meta">Creighton University · May 2024 – August 2025</p>
+                        <p class="cv-meta">May 2024 – August 2025</p>
                         <p>
                             With Dr. Samer Al-Khateeb, I worked on machine learning
                             research analyzing how mobs form, contributing to
@@ -335,7 +344,7 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     </article>
                 </section>
 
-                <section class="cv-group">
+                <section class="cv-group" hidden>
                     <h2>Education</h2>
                     <article class="cv-role">
                         <h3>Creighton University</h3>
@@ -350,7 +359,25 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                     </article>
                 </section>
 
-                <section class="cv-group">
+                <section class="cv-group" hidden>
+                    <h2>Skills</h2>
+                    <article class="cv-role">
+                        <h3>Development</h3>
+                        <p>
+                            Project Management · Git · CI/CD Pipelines ·
+                            Agile · Scrum · Unit Testing · Integration Testing
+                        </p>
+                    </article>
+                    <article class="cv-role">
+                        <h3>Languages &amp; Tools</h3>
+                        <p>
+                            Python · pandas · Snowflake · SQL · Tableau ·
+                            PowerBI · AWS · GitLab
+                        </p>
+                    </article>
+                </section>
+
+                <section class="cv-group" hidden>
                     <h2>Certifications</h2>
                     <article class="cv-role">
                         <h3>AWS Certified Cloud Practitioner</h3>
@@ -380,6 +407,53 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             hidden
         >
             <ul id="month-nav-list"></ul>
+        </nav>
+
+        <nav
+            class="month-nav about-nav"
+            id="about-nav"
+            aria-label="About sections"
+            hidden
+        >
+            <ul>
+                <li>
+                    <button
+                        type="button"
+                        class="active"
+                        aria-current="true"
+                        data-about-group="0"
+                    >
+                        <span class="month-nav-label"
+                            >First National Bank of Omaha</span
+                        >
+                        <span class="month-nav-label-short">FNBO</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-about-group="1">
+                        <span class="month-nav-label">Creighton University</span>
+                        <span class="month-nav-label-short">Creighton</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-about-group="2">
+                        <span class="month-nav-label">Education</span>
+                        <span class="month-nav-label-short">Edu</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-about-group="3">
+                        <span class="month-nav-label">Skills</span>
+                        <span class="month-nav-label-short">Skills</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-about-group="4">
+                        <span class="month-nav-label">Certifications</span>
+                        <span class="month-nav-label-short">Cert</span>
+                    </button>
+                </li>
+            </ul>
         </nav>
 
         <div class="preview-overlay" id="preview-overlay">

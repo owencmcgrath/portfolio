@@ -196,7 +196,7 @@ test("both page types link llms.txt via rel=describedby", async ({ page }) => {
   expect(await full.text()).toContain("## Résumé");
 });
 
-test("About tab shows the role write-ups and scrolls on its own", async ({
+test("About tab shows paged place sections behind the rail", async ({
   page,
 }) => {
   const errors = trackPageErrors(page);
@@ -207,14 +207,28 @@ test("About tab shows the role write-ups and scrolls on its own", async ({
   await expect(about).toBeVisible();
   await expect(page.locator("#home-view")).toBeHidden();
   await expect(page.locator("#month-nav")).toBeHidden();
-  await expect(about.getByRole("heading", { name: "Experience" })).toBeVisible();
+  await expect(page.locator("#about-nav")).toBeVisible();
+  // Paged like Writing: FNBO first, the other groups hidden.
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
   await expect(about.getByRole("heading", { name: "Technical Program Manager" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(1)).toBeHidden();
+  await expect(about.locator(".cv-group").nth(3)).toBeHidden();
+  // Rail switches pages and moves aria-current.
+  await page.click('#about-nav button[data-about-group="1"]');
+  await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(0)).toBeHidden();
+  await expect(page.locator('#about-nav button[data-about-group="1"]')).toHaveAttribute("aria-current", "true");
+  await page.click('#about-nav button[data-about-group="3"]');
+  await expect(about.getByRole("heading", { name: "Skills" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(3)).toContainText("Snowflake");
   await expect(page.locator("#tab-about")).toHaveAttribute("aria-selected", "true");
-  // Keyboard: ArrowRight from About activates Writing.
+  // Keyboard: ArrowRight from About activates Writing (rails swap).
   await page.focus("#tab-about");
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#writing-view")).toBeVisible();
   await expect(about).toBeHidden();
+  await expect(page.locator("#about-nav")).toBeHidden();
+  await expect(page.locator("#month-nav")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

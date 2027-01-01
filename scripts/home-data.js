@@ -17,6 +17,7 @@ const writingView = document.getElementById("writing-view");
 const writingContent = document.getElementById("writing-content");
 const monthNav = document.getElementById("month-nav");
 const monthNavList = document.getElementById("month-nav-list");
+const aboutNav = document.getElementById("about-nav");
 const previewOverlay = document.getElementById("preview-overlay");
 const previewCard = previewOverlay.querySelector(".preview-card");
 const previewDock = document.getElementById("preview-dock");

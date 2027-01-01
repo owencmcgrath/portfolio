@@ -81,7 +81,7 @@ module.exports = [
 
       },
     },
-    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(ARTICLE_CREDIT_HTML|aboutView|homeView|desktopPreview|fetchPostBody|loadWritings|monthNav|monthNavList|months|nav|openLinksInNewTab|pillBg|previewCard|previewDock|previewGreen|previewNarration|previewOverlay|previewPath|previewRed|previewYellow|writingContent|writingView)$" }] },
+    rules: { ...browserScript.rules, "no-unused-vars": ["error", { varsIgnorePattern: "^(ARTICLE_CREDIT_HTML|aboutNav|aboutView|homeView|desktopPreview|fetchPostBody|loadWritings|monthNav|monthNavList|months|nav|openLinksInNewTab|pillBg|previewCard|previewDock|previewGreen|previewNarration|previewOverlay|previewPath|previewRed|previewYellow|writingContent|writingView)$" }] },
   },
   {
     files: ["scripts/home-month-nav.js"],
@@ -101,6 +101,8 @@ module.exports = [
         resetNarrationUI: "readonly",
         pauseNarration: "readonly",
         restoreNarration: "readonly",
+        aboutNav: "writable",
+        aboutView: "writable",
         monthNav: "writable",
         monthNavList: "writable",
         months: "writable",
@@ -194,6 +196,7 @@ module.exports = [
         resetNarrationUI: "readonly",
         pauseNarration: "readonly",
         restoreNarration: "readonly",
+        aboutNav: "writable",
         aboutView: "writable",
         buildMonthNav: "writable",
         monthIndex: "writable",
@@ -229,6 +232,7 @@ module.exports = [
         resetNarrationUI: "readonly",
         pauseNarration: "readonly",
         restoreNarration: "readonly",
+        aboutNav: "writable",
         aboutView: "writable",
         homeView: "writable",
         monthNav: "writable",

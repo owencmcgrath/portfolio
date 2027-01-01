@@ -334,7 +334,8 @@ h1 {
         font-size: 19px;
         line-height: 30px;
     }
-    h1 {
+    h1,
+    .about-cv h2 {
         font-size: 32px;
         line-height: 40px;
     }
@@ -465,6 +466,8 @@ h1 {
     max-width: 680px;
     width: 100%;
     align-self: stretch;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -475,13 +478,22 @@ h1 {
     display: none;
 }
 .about-cv .cv-group {
+    /* margin-top:auto centres a short page (Education, Certifications)
+       like Writing's centred month, and collapses to 0 when the page
+       is taller than the panel (Experience) and scrolls. */
+    margin-top: auto;
     margin-bottom: 56px;
 }
 .about-cv .cv-group:last-child {
     margin-bottom: 0;
 }
+/* Group headings match Writing's month <h1> (36/42, 700). */
 .about-cv h2 {
-    margin-bottom: 28px;
+    margin: 0 0 28px;
+    font-size: 36px;
+    line-height: 42px;
+    font-weight: 700;
+    color: var(--heading);
 }
 .about-cv .cv-role {
     margin-bottom: 36px;
@@ -1015,7 +1027,8 @@ h1 {
 }
 
 @media screen and (max-width: 880px) {
-    #writing-view {
+    #writing-view,
+    #about-view {
         padding-bottom: calc(128px + env(safe-area-inset-bottom));
     }
     .month-nav {

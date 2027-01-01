@@ -59,6 +59,7 @@ function showView(item) {
 
   if (item === "writing") {
     monthNav.hidden = false;
+    aboutNav.hidden = true;
     if (months.length) {
       renderMonth();
     } else {
@@ -66,6 +67,7 @@ function showView(item) {
     }
   } else {
     monthNav.hidden = true;
+    aboutNav.hidden = item !== "about";
     if (item === "about") target.scrollTop = 0;
     target.classList.remove("view-fade");
     void target.offsetWidth;
