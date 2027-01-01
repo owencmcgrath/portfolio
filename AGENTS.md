@@ -14,7 +14,7 @@ on `main`** (see Branch per unit of work below).
 Plain HTML/CSS/JS. No framework, no bundler, no TypeScript. Three pages
 worth of runtime behavior:
 
-1. **Home** (`index.html`) — About / Writing pill-nav tabs, writing list
+1. **Home** (`index.html`) — Home / About / Writing pill-nav tabs (Home = intro + photo, About = role-by-role CV write-ups, Writing = list), writing list
    grouped by month, and an Arc-style article preview overlay with
    minimize-to-dock tabs.
 2. **Standalone post pages** — generated at build time from
@@ -279,6 +279,7 @@ Source files:
 - `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check; for SHA-pinned actions it bumps SHA + version comment together)
 - `build.js` — post-page + sitemap + `llms.txt` generator, production copy to `dist/`
 - `llms.txt` (generated, gitignored like `sitemap.xml`) — plain-text index for AI agents (#50, llmstxt.org): bio, résumé/profile links, then every non-draft post newest-first with ISO date, excerpt and absolute URL, built by `buildLlmsTxt` in `scripts/build-lib.js` from the manifest + `site-config.js`. Both page types point to it with `<link rel="describedby" href="/llms.txt">`. Index only, no per-post Markdown copies; it points to `llms-full.txt` first
+- About tab (`#about-view` in `index.html`) — hand-written role write-ups between `<!-- ABOUT:START -->`/`<!-- ABOUT:END -->`. That block is the single source for the tab AND the "Experience, in Owen's words" section of `llms-full.txt` (`extractAboutHtml`; build fails if the markers vanish). It is the one long panel: body is `overflow:hidden`, so `.about-cv` scrolls itself and `home-month-list.js` exempts it from the global touchmove `preventDefault`. Keep its facts in line with `content/resume.md`
 - `llms-full.txt` (generated, gitignored) — the whole site in ONE file for agents that won't follow links inside a fetched file (ChatGPT) or read PDFs poorly: bio, links, résumé text, then every non-draft post's full text as Markdown (`buildLlmsFullTxt` + `fragmentToMarkdown` in `scripts/build-lib.js`; regex-based, covers the markup fragments use — extend it if a fragment adds new elements). Linked via `<link rel="alternate" type="text/plain">` on both page types and copied by "Copy for Agents"
 - `content/resume.md` — plain-text mirror of `owen-mcgrath-resume.pdf` for `llms-full.txt` (build input, not shipped). Its `source-sha256` comment must equal the PDF's sha256 or `build.js` fails: when the PDF changes, update the text and the hash together
 - `scripts/agent-copy.js` — home-page "Copy for Agents" link (bottom right, muted, `.agent-copy` in `styles.css`): copies a one-line prompt pointing an agent at `/llms-full.txt` and shows a "Copied" toast (`#agent-copy-toast`, `role="status"`). Static at rest — no intro pulse/animation. Shown on the About tab only (hidden via `body:has(#writing-view:not([hidden]))`). Home only — post pages already use bottom right for the narration button

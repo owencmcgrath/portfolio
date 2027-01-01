@@ -11,6 +11,7 @@
 
 const nav = document.getElementById("pill-nav");
 const pillBg = nav.querySelector(".pill-bg");
+const homeView = document.getElementById("home-view");
 const aboutView = document.getElementById("about-view");
 const writingView = document.getElementById("writing-view");
 const writingContent = document.getElementById("writing-content");

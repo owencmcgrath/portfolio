@@ -163,6 +163,7 @@ body::-webkit-scrollbar {
 /* --- main content --- */
 main {
     flex: 1;
+    min-height: 0;
     width: 100%;
     display: flex;
     align-items: center;
@@ -453,6 +454,86 @@ h1 {
     font-size: 17px;
     line-height: 26px;
     color: var(--muted);
+}
+
+/* --- About tab (CV write-ups) ---
+   The one long panel: body is overflow:hidden (month paging owns the
+   wheel/touch on Writing), so About scrolls inside itself. main must
+   allow it to shrink (min-height: 0, set on main above) for the panel
+   to get a height. Typography mirrors the writing list. */
+.about-cv {
+    max-width: 680px;
+    width: 100%;
+    align-self: stretch;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 56px 0 96px;
+    outline: none;
+}
+.about-cv::-webkit-scrollbar {
+    display: none;
+}
+.about-cv .cv-intro {
+    margin: 0 0 48px;
+    font-size: 21px;
+    line-height: 32px;
+    color: var(--muted);
+}
+.about-cv .cv-group {
+    margin-bottom: 56px;
+}
+.about-cv .cv-group:last-child {
+    margin-bottom: 0;
+}
+.about-cv h2 {
+    margin-bottom: 28px;
+}
+.about-cv .cv-role {
+    margin-bottom: 36px;
+}
+.about-cv .cv-role:last-child {
+    margin-bottom: 0;
+}
+.about-cv h3 {
+    margin: 0;
+    font-size: 21px;
+    line-height: 30px;
+    font-weight: 400;
+    color: var(--heading);
+}
+.about-cv .cv-meta {
+    margin: 6px 0 10px;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+}
+.about-cv p {
+    margin: 0 0 12px;
+    font-size: 17px;
+    line-height: 26px;
+    color: var(--muted);
+}
+.about-cv .cv-role > p:last-child {
+    margin-bottom: 0;
+}
+@media screen and (max-width: 480px) {
+    .about-cv {
+        padding: 32px 0 64px;
+    }
+    .about-cv .cv-intro {
+        font-size: 18px;
+        line-height: 28px;
+    }
+    .about-cv h3 {
+        font-size: 18px;
+        line-height: 26px;
+    }
+    .about-cv p {
+        font-size: 15px;
+        line-height: 22px;
+    }
 }
 
 /* --- post preview overlay (Arc-style peek) --- */
@@ -1063,11 +1144,10 @@ h1 {
     opacity: 1;
     transform: translateY(0) scale(1);
 }
-/* About tab only: hidden while the Writing tab is showing (the pill
-   nav toggles [hidden] on the two tabpanels). No-JS keeps About visible
-   with Writing stacked below, where #writing-view keeps its [hidden]
-   attribute, so the link stays put there. */
-body:has(#writing-view:not([hidden])) .agent-copy-wrap {
+/* Home tab only: hidden while About or Writing is showing (the pill
+   nav toggles [hidden] on the tabpanels). No-JS keeps Home visible
+   (its panel never gets [hidden]), so the link stays put there. */
+body:has(#home-view[hidden]) .agent-copy-wrap {
     display: none;
 }
 

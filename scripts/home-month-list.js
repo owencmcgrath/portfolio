@@ -168,6 +168,8 @@ window.addEventListener(
   "touchmove",
   (e) => {
     if (previewOpen || monthNav.contains(e.target) || previewDock.contains(e.target)) return;
+    // The About tab is the one long, natively scrolling panel.
+    if (!aboutView.hidden && aboutView.contains(e.target)) return;
     e.preventDefault();
   },
   { passive: false },

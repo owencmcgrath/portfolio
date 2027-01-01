@@ -38,6 +38,7 @@ const {
   buildSitemap,
   buildLlmsTxt,
   buildLlmsFullTxt,
+  extractAboutHtml,
 } = require("./scripts/build-lib.js");
 
 const manifestErrors = validateManifest(writingsManifest, ROOT);
@@ -271,6 +272,10 @@ console.log("Wrote llms.txt");
     .createHash("sha256")
     .update(fs.readFileSync(path.join(ROOT, "owen-mcgrath-resume.pdf")))
     .digest("hex");
+  if (!extractAboutHtml(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")).trim()) {
+    console.error("index.html is missing the <!-- ABOUT:START --> … <!-- ABOUT:END --> block for llms-full.txt");
+    process.exit(1);
+  }
   const recorded = resumeMd.match(/source-sha256:\s*([0-9a-f]{64})/)?.[1];
   if (recorded !== pdfHash) {
     console.error(
@@ -281,6 +286,8 @@ console.log("Wrote llms.txt");
   const full = buildLlmsFullTxt(writingsManifest, SITE_CONFIG, {
     readFragment: (folder, file) => fs.readFileSync(path.join(ROOT, "content", folder, file), "utf8"),
     resumeMarkdown: resumeMd,
+    // About tab write-ups, from the source index.html markers.
+    aboutHtml: extractAboutHtml(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")),
   });
   fs.writeFileSync(path.join(OUTPUT, "llms-full.txt"), full);
   console.log(`Wrote llms-full.txt (${full.length} chars)`);

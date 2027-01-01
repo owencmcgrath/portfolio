@@ -19,6 +19,7 @@ const {
   buildLlmsTxt,
   buildLlmsFullTxt,
   fragmentToMarkdown,
+  extractAboutHtml,
 } = require("../scripts/build-lib.js");
 const { sortEntries } = require("../scripts/writing-helpers.js");
 
@@ -237,4 +238,10 @@ test("buildLlmsFullTxt includes résumé text and every non-draft post in full",
   assert.ok(txt.includes("Body of 2026-12/b.html"));
   assert.ok(txt.includes("#### Part"));
   assert.ok(!txt.includes("Draft") && !txt.includes("source-sha256"));
+});
+
+test("extractAboutHtml pulls the marked About block", () => {
+  const html = "<div><!-- ABOUT:START note --><h2>Experience</h2><p>x</p><!-- ABOUT:END --></div>";
+  assert.equal(extractAboutHtml(html).trim(), "<h2>Experience</h2><p>x</p>");
+  assert.equal(extractAboutHtml("<p>none</p>"), "");
 });

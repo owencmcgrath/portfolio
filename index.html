@@ -99,9 +99,10 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         </script>
         <noscript>
             <style>
-                /* No-JS: show the (build-time rendered) writing list stacked
-                   below About; the JS month rail has nothing to drive. */
+                /* No-JS: show About and the (build-time rendered) writing
+                   list stacked below Home; the JS month rail has nothing to drive. */
                 /* !important to beat the global [hidden] rule in styles.css */
+                #about-view,
                 #writing-view {
                     display: block !important;
                 }
@@ -116,13 +117,23 @@ and someone whose work I deeply admire. Please check out his work at https://cha
             <div class="pill-bg"></div>
             <a
                 class="active"
+                data-item="home"
+                href="#home-view"
+                role="tab"
+                id="tab-home"
+                aria-selected="true"
+                aria-controls="home-view"
+                tabindex="0"
+                >Home</a
+            >
+            <a
                 data-item="about"
                 href="#about-view"
                 role="tab"
                 id="tab-about"
-                aria-selected="true"
+                aria-selected="false"
                 aria-controls="about-view"
-                tabindex="0"
+                tabindex="-1"
                 >About</a
             >
             <a
@@ -140,9 +151,9 @@ and someone whose work I deeply admire. Please check out his work at https://cha
         <main>
             <div
                 class="profile view-fade"
-                id="about-view"
+                id="home-view"
                 role="tabpanel"
-                aria-labelledby="tab-about"
+                aria-labelledby="tab-home"
             >
                 <picture>
                     <source
@@ -228,6 +239,130 @@ and someone whose work I deeply admire. Please check out his work at https://cha
                         >
                     </div>
                 </div>
+            </div>
+
+            <div
+                class="about-cv view-fade"
+                id="about-view"
+                role="tabpanel"
+                aria-labelledby="tab-about"
+                tabindex="0"
+                hidden
+            >
+                <!-- ABOUT:START — single source for the About tab AND the
+                     "Experience" section of /llms-full.txt (build.js
+                     extracts this block). Plain semantic HTML only. -->
+                <p class="cv-intro">
+                    The longer version of my résumé: what I have worked on,
+                    what it involved, and what came of it.
+                </p>
+
+                <section class="cv-group">
+                    <h2>Experience</h2>
+
+                    <article class="cv-role">
+                        <h3>Technical Program Manager</h3>
+                        <p class="cv-meta">First National Bank of Omaha · June 2026 – Present</p>
+                        <p>
+                            I run the program moving our team's automations off
+                            BluePrism and onto AWS, rebuilding them with GitHub
+                            Copilot inside a custom-built harness. The migration
+                            saves the bank $207,000 a year.
+                        </p>
+                        <p>
+                            I also wrote the SLA documentation for analytics and
+                            automation requests, which set shared expectations for
+                            communication and turnaround across 500+ employees and
+                            roughly 60 tickets a month. Average response and
+                            prioritization time dropped from 10 days to under 24
+                            business hours.
+                        </p>
+                    </article>
+
+                    <article class="cv-role">
+                        <h3>Data Enablement Intern</h3>
+                        <p class="cv-meta">First National Bank of Omaha · August 2025 – June 2026</p>
+                        <p>
+                            I partnered with business units to find processes that
+                            were underperforming, work that added up to about 2,100
+                            hours and $100,000 saved each year.
+                        </p>
+                        <p>
+                            When a critical interest rate discrepancy surfaced, I
+                            wrote SQL in Snowflake to generate CD creation reports,
+                            so branch management could correct the affected
+                            customer accounts within 24 hours. I also led the move
+                            from OneDrive to GitLab, setting up CI/CD pipelines that
+                            made deployments more reliable.
+                        </p>
+                    </article>
+
+                    <article class="cv-role">
+                        <h3>Technology Intern</h3>
+                        <p class="cv-meta">First National Bank of Omaha · May 2025 – August 2025</p>
+                        <p>
+                            I built a GitLab CI/CD pipeline in Shell and YAML that
+                            helped deploy COBOL applications written in VS Code to
+                            the mainframe, and modernized the legacy emergency fix
+                            process with a git branching strategy that brought
+                            contemporary development practice to mainframe work.
+                        </p>
+                    </article>
+
+                    <article class="cv-role">
+                        <h3>Technology Intern</h3>
+                        <p class="cv-meta">First National Bank of Omaha · May 2024 – August 2024</p>
+                        <p>
+                            My first summer at FNBO was on Salesforce: writing Apex
+                            programs with 100% test coverage, and using Informatica
+                            mappings to move over 11 million data points from flat
+                            files and SQL into Salesforce. I was named a Top
+                            Performing Intern that summer.
+                        </p>
+                    </article>
+
+                    <article class="cv-role">
+                        <h3>Research Assistant</h3>
+                        <p class="cv-meta">Creighton University · May 2024 – August 2025</p>
+                        <p>
+                            With Dr. Samer Al-Khateeb, I worked on machine learning
+                            research analyzing how mobs form, contributing to
+                            peer-reviewed papers and presenting at the 2025 National
+                            Conference on Undergraduate Research (NCUR).
+                        </p>
+                        <p>
+                            I also engineered a natural language processing
+                            algorithm that routed user questions within a
+                            conversational interface, and built a Flask, Jinja2 and
+                            MySQL tool that turned our findings into interactive
+                            visualizations.
+                        </p>
+                    </article>
+                </section>
+
+                <section class="cv-group">
+                    <h2>Education</h2>
+                    <article class="cv-role">
+                        <h3>Creighton University</h3>
+                        <p class="cv-meta">B.S.B.A., Summa Cum Laude · May 2026</p>
+                        <p>
+                            I majored in Business Intelligence and Analytics and
+                            Computer Science, graduating with a 3.94 GPA. I was part
+                            of the Anna Taylor Waite Leadership Program from 2022 to
+                            2026 and served as president of the Business
+                            Intelligence and Analytics Association in spring 2024.
+                        </p>
+                    </article>
+                </section>
+
+                <section class="cv-group">
+                    <h2>Certifications</h2>
+                    <article class="cv-role">
+                        <h3>AWS Certified Cloud Practitioner</h3>
+                        <p class="cv-meta">Amazon Web Services · October 2025 – October 2028</p>
+                    </article>
+                </section>
+                <!-- ABOUT:END -->
             </div>
 
             <div

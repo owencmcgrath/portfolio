@@ -173,10 +173,12 @@ test("Copy for Agents copies the llms.txt prompt and shows a toast", async ({
   await expect(page.locator("#agent-copy-toast")).toHaveText("Copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("/llms-full.txt");
-  // About tab only: hidden on Writing, back on About.
+  // Home tab only: hidden on About and Writing, back on Home.
+  await page.click('#pill-nav a[data-item="about"]');
+  await expect(button).toBeHidden();
   await page.click('#pill-nav a[data-item="writing"]');
   await expect(button).toBeHidden();
-  await page.click('#pill-nav a[data-item="about"]');
+  await page.click('#pill-nav a[data-item="home"]');
   await expect(button).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -192,4 +194,33 @@ test("both page types link llms.txt via rel=describedby", async ({ page }) => {
   const full = await page.request.get("/llms-full.txt");
   expect(full.status()).toBe(200);
   expect(await full.text()).toContain("## Résumé");
+});
+
+test("About tab shows the role write-ups and scrolls on its own", async ({
+  page,
+}) => {
+  const errors = trackPageErrors(page);
+  await page.goto("/");
+  await expect(page.locator("#pill-nav a[role=tab]")).toHaveText(["Home", "About", "Writing"]);
+  await page.click('#pill-nav a[data-item="about"]');
+  const about = page.locator("#about-view");
+  await expect(about).toBeVisible();
+  await expect(page.locator("#home-view")).toBeHidden();
+  await expect(page.locator("#month-nav")).toBeHidden();
+  await expect(about.getByRole("heading", { name: "Experience" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Technical Program Manager" })).toBeVisible();
+  await expect(page.locator("#tab-about")).toHaveAttribute("aria-selected", "true");
+  // Keyboard: ArrowRight from About activates Writing.
+  await page.focus("#tab-about");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#writing-view")).toBeVisible();
+  await expect(about).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("llms-full.txt carries the About write-ups", async ({ page }) => {
+  const res = await page.request.get("/llms-full.txt");
+  const text = await res.text();
+  expect(text).toContain("## Experience, in Owen's words");
+  expect(text).toContain("BluePrism");
 });

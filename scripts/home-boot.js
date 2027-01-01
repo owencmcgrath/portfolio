@@ -38,6 +38,7 @@ if (openPostParam) {
         a.classList.toggle("active", a.dataset.item === "writing"),
       );
     syncPillTabs("writing");
+    homeView.hidden = true;
     aboutView.hidden = true;
     writingView.hidden = false;
     monthNav.hidden = false;
