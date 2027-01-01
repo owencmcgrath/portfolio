@@ -186,6 +186,24 @@ function extractOgImage(html) {
   return null;
 }
 
+// One external request. Node's fetch (undici) caps response headers at
+// 16 KB; some big sites (finance.yahoo.com) send more, which surfaces as a
+// bare "fetch failed" with cause UND_ERR_HEADERS_OVERFLOW even though the
+// page loads fine in a browser. That case is a warning, not a dead link.
+async function probeExternal(url) {
+  try {
+    const res = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(10000),
+      headers: { "user-agent": "Mozilla/5.0 (smoke-dist link check)" },
+    });
+    await res.body?.cancel();
+    return { status: res.status };
+  } catch (err) {
+    return { error: err, code: err.cause?.code };
+  }
+}
+
 async function checkExternalLinks(urls) {
   const unique = [...new Set(urls)];
   console.log(`Checking ${unique.length} external link(s)...`);
@@ -194,21 +212,28 @@ async function checkExternalLinks(urls) {
     await Promise.all(
       batch.map(async (url) => {
         checkCount++;
-        try {
-          const res = await fetch(url, {
-            redirect: "follow",
-            signal: AbortSignal.timeout(10000),
-            headers: { "user-agent": "Mozilla/5.0 (smoke-dist link check)" },
-          });
-          await res.body?.cancel();
-          // 999 is LinkedIn's anti-bot response; the others are common bot walls.
-          if (res.status === 401 || res.status === 403 || res.status === 405 || res.status === 429 || res.status === 999) {
-            warn(`external ${res.status} (likely bot-blocked, not counted): ${url}`);
-          } else if (res.status >= 400) {
-            fail(`external link ${res.status}: ${url}`);
+        let result = await probeExternal(url);
+        // Scheduled CI runs from shared cloud IPs, where a connection is
+        // sometimes dropped (awwwards.com failed two weekly runs this way
+        // and loads fine otherwise). Retry a network error once before
+        // calling the link dead.
+        if (result.error && result.code !== "UND_ERR_HEADERS_OVERFLOW") {
+          await new Promise((r) => setTimeout(r, 3000));
+          result = await probeExternal(url);
+        }
+        if (result.error) {
+          if (result.code === "UND_ERR_HEADERS_OVERFLOW") {
+            warn(`external response headers too large for Node's fetch (reachable, not counted): ${url}`);
+          } else {
+            fail(`external link unreachable (${result.error.message}${result.code ? `, ${result.code}` : ""}): ${url}`);
           }
-        } catch (err) {
-          fail(`external link unreachable (${err.message}): ${url}`);
+          return;
+        }
+        // 999 is LinkedIn's anti-bot response; the others are common bot walls.
+        if ([401, 403, 405, 429, 999].includes(result.status)) {
+          warn(`external ${result.status} (likely bot-blocked, not counted): ${url}`);
+        } else if (result.status >= 400) {
+          fail(`external link ${result.status}: ${url}`);
         }
       })
     );
