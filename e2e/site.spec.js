@@ -212,7 +212,7 @@ test("About tab shows paged place sections behind the rail", async ({
   await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
   await expect(about.getByRole("heading", { name: "Technical Program Manager" })).toBeVisible();
   await expect(about.locator(".cv-group").nth(1)).toBeHidden();
-  await expect(about.locator(".cv-group").nth(3)).toBeHidden();
+  await expect(about.locator(".cv-group").nth(4)).toBeHidden();
   // Rail switches pages and moves aria-current.
   await page.click('#about-nav button[data-about-group="1"]');
   await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
@@ -220,10 +220,13 @@ test("About tab shows paged place sections behind the rail", async ({
   await expect(about.locator(".cv-group").nth(0)).toBeHidden();
   await expect(page.locator('#about-nav button[data-about-group="1"]')).toHaveAttribute("aria-current", "true");
   await page.click('#about-nav button[data-about-group="2"]');
-  await expect(about.getByRole("heading", { name: "Millard North High School" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Pattern." })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Business Analyst Intern" })).toBeVisible();
   await page.click('#about-nav button[data-about-group="3"]');
+  await expect(about.getByRole("heading", { name: "Millard North High School" })).toBeVisible();
+  await page.click('#about-nav button[data-about-group="4"]');
   await expect(about.getByRole("heading", { name: "Skills" })).toBeVisible();
-  await expect(about.locator(".cv-group").nth(3)).toContainText("Snowflake");
+  await expect(about.locator(".cv-group").nth(4)).toContainText("Snowflake");
   await expect(page.locator("#tab-about")).toHaveAttribute("aria-selected", "true");
   // Keyboard: ArrowRight from About activates Writing (rails swap).
   await page.focus("#tab-about");
