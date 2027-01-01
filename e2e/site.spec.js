@@ -173,9 +173,9 @@ test("Copy for Agents copies the llms.txt prompt and shows a toast", async ({
   await expect(page.locator("#agent-copy-toast")).toHaveText("Copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("/llms-full.txt");
-  // Home tab only: hidden on About and Writing, back on Home.
+  // Home and About tabs: hidden on Writing only, back on Home.
   await page.click('#pill-nav a[data-item="about"]');
-  await expect(button).toBeHidden();
+  await expect(button).toBeVisible();
   await page.click('#pill-nav a[data-item="writing"]');
   await expect(button).toBeHidden();
   await page.click('#pill-nav a[data-item="home"]');

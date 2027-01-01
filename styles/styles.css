@@ -1144,10 +1144,10 @@ h1 {
     opacity: 1;
     transform: translateY(0) scale(1);
 }
-/* Home tab only: hidden while About or Writing is showing (the pill
-   nav toggles [hidden] on the tabpanels). No-JS keeps Home visible
-   (its panel never gets [hidden]), so the link stays put there. */
-body:has(#home-view[hidden]) .agent-copy-wrap {
+/* Home and About tabs: hidden only while Writing is showing (the pill
+   nav toggles [hidden] on the tabpanels). No-JS keeps the link visible
+   (Writing keeps its [hidden] attribute even when stacked visible). */
+body:has(#writing-view:not([hidden])) .agent-copy-wrap {
     display: none;
 }
 
