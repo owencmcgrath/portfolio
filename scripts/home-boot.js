@@ -12,6 +12,7 @@
 // --- 7. boot: load data, restore dock tabs, ?openPost= deep link ---
 
 months = loadWritings();
+buildAboutIndexes();
 restorePreviewTabs();
 
 const openPostParam = new URLSearchParams(window.location.search).get(
@@ -38,6 +39,7 @@ if (openPostParam) {
         a.classList.toggle("active", a.dataset.item === "writing"),
       );
     syncPillTabs("writing");
+    homeView.hidden = true;
     aboutView.hidden = true;
     writingView.hidden = false;
     monthNav.hidden = false;

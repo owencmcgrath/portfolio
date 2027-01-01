@@ -14,7 +14,7 @@ on `main`** (see Branch per unit of work below).
 Plain HTML/CSS/JS. No framework, no bundler, no TypeScript. Three pages
 worth of runtime behavior:
 
-1. **Home** (`index.html`) — About / Writing pill-nav tabs, writing list
+1. **Home** (`index.html`) — Home / About / Writing pill-nav tabs (Home = intro + photo, About = role-by-role CV write-ups, Writing = list), writing list
    grouped by month, and an Arc-style article preview overlay with
    minimize-to-dock tabs.
 2. **Standalone post pages** — generated at build time from
@@ -279,9 +279,10 @@ Source files:
 - `.github/dependabot.yml` — weekly grouped minor/patch npm updates + weekly GitHub Actions updates (Dependabot PRs are gated by the same required `build` check; for SHA-pinned actions it bumps SHA + version comment together)
 - `build.js` — post-page + sitemap + `llms.txt` generator, production copy to `dist/`
 - `llms.txt` (generated, gitignored like `sitemap.xml`) — plain-text index for AI agents (#50, llmstxt.org): bio, résumé/profile links, then every non-draft post newest-first with ISO date, excerpt and absolute URL, built by `buildLlmsTxt` in `scripts/build-lib.js` from the manifest + `site-config.js`. Both page types point to it with `<link rel="describedby" href="/llms.txt">`. Index only, no per-post Markdown copies; it points to `llms-full.txt` first
+- About tab (`#about-view` in `index.html`) — hand-written write-ups between `<!-- ABOUT:START -->`/`<!-- ABOUT:END -->`, one `.cv-group` per place (FNBO, Creighton University, Pattern, Education, Skills, Certifications). That block is the single source for the tab AND the "Experience, in Owen's words" section of `llms-full.txt` (`extractAboutHtml`; build fails if the markers vanish). Paged like Writing: the `#about-nav` rail (reuses `.month-nav` styles; `showView` shows it only on About, `showAboutGroup` in `home-month-nav.js` switches the visible group) shows one group at a time; multi-role pages also get a runtime-built numbered role index (`buildAboutIndexes`, `.cv-index`) carrying the dates, so `.has-index` hides the per-role `.cv-meta` lines (the index is JS-only, so no-JS and llms-full keep the source dates). Wheel/touch/ArrowUp-Down page between groups via `switchAboutGroup` — boundary-aware, so a tall page (FNBO) scrolls its content first and pages at the edge; `resetAboutPaging` (from `showView`/`showAboutGroup`) cancels in-flight slides. The visible group scrolls inside `.about-cv` (body is `overflow:hidden`; `home-month-list.js` exempts the panel and rail from the global touchmove `preventDefault`). No-JS stacks all groups and hides the rail. Keep its facts in line with `content/resume.md`
 - `llms-full.txt` (generated, gitignored) — the whole site in ONE file for agents that won't follow links inside a fetched file (ChatGPT) or read PDFs poorly: bio, links, résumé text, then every non-draft post's full text as Markdown (`buildLlmsFullTxt` + `fragmentToMarkdown` in `scripts/build-lib.js`; regex-based, covers the markup fragments use — extend it if a fragment adds new elements). Linked via `<link rel="alternate" type="text/plain">` on both page types and copied by "Copy for Agents"
 - `content/resume.md` — plain-text mirror of `owen-mcgrath-resume.pdf` for `llms-full.txt` (build input, not shipped). Its `source-sha256` comment must equal the PDF's sha256 or `build.js` fails: when the PDF changes, update the text and the hash together
-- `scripts/agent-copy.js` — home-page "Copy for Agents" link (bottom right, muted, `.agent-copy` in `styles.css`): copies a one-line prompt pointing an agent at `/llms-full.txt` and shows a "Copied" toast (`#agent-copy-toast`, `role="status"`). Static at rest — no intro pulse/animation. Shown on the About tab only (hidden via `body:has(#writing-view:not([hidden]))`). Home only — post pages already use bottom right for the narration button
+- `scripts/agent-copy.js` — home-page "Copy for Agents" link (bottom right, muted, `.agent-copy` in `styles.css`): copies a one-line prompt pointing an agent at `/llms-full.txt` and shows a "Copied" toast (`#agent-copy-toast`, `role="status"`). Static at rest — no intro pulse/animation. Shown on the Home and About tabs (hidden while Writing is showing, via `body:has(#writing-view:not([hidden]))`). Home page only — post pages already use bottom right for the narration button
 - `styles/tokens.css` — CSS custom properties (light/dark), incl. `--font-sans`/`--font-mono`
 - `styles/article.css` — shared long-form article typography for both `.post-body` (standalone pages) and `.preview-body` (home previews); loaded tokens → article → page stylesheet
 - `styles/styles.css` — home page + preview overlay chrome + dock + month nav
@@ -439,7 +440,7 @@ Playwright suite + Ardia pass are the regression gate for the
 interaction wiring — run both after touching any home-*.js file.
 
 DOM contract: element IDs/classes in `index.html` (`#pill-nav`,
-`#about-view`, `#writing-view`, `#writing-content`, `#month-nav`,
+`#home-view`, `#about-view`, `#writing-view`, `#writing-content`, `#month-nav`, `#about-nav`,
 `#preview-overlay`, `#preview-dock`, stoplights `#preview-red/-yellow/-green`,
 `#preview-path`, `#preview-narration`) and CSS class hooks are
 load-bearing — `home-data.js` queries them at top level, so renaming

@@ -101,8 +101,13 @@ function goToMonth(direction) {
 }
 
 function handleWheel(e) {
-  if (e.deltaY > 20) goToMonth("down");
-  else if (e.deltaY < -20) goToMonth("up");
+  if (e.deltaY > 20) {
+    goToMonth("down");
+    switchAboutGroup(1);
+  } else if (e.deltaY < -20) {
+    goToMonth("up");
+    switchAboutGroup(-1);
+  }
 }
 
 window.addEventListener("wheel", handleWheel, { passive: true });
@@ -114,12 +119,13 @@ window.addEventListener("wheel", handleWheel, { passive: true });
 window.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (previewOpen || writingView.hidden) return;
+  if (previewOpen || (writingView.hidden && aboutView.hidden)) return;
   const target = e.target;
   if (!(target instanceof Element)) return;
   if (target.closest("a,button,input,textarea,select,[contenteditable]")) return;
   e.preventDefault();
   goToMonth(e.key === "ArrowDown" ? "down" : "up");
+  switchAboutGroup(e.key === "ArrowDown" ? 1 : -1);
 });
 
 // Keyboard month switching (#11): ArrowDown/ArrowUp page months like the
@@ -131,7 +137,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (previewOpen || writingView.hidden) return;
+  if (previewOpen || (writingView.hidden && aboutView.hidden)) return;
   const t = e.target;
   if (!(t instanceof Element)) return;
   if (
@@ -142,6 +148,7 @@ window.addEventListener("keydown", (e) => {
   }
   e.preventDefault();
   goToMonth(e.key === "ArrowDown" ? "down" : "up");
+  switchAboutGroup(e.key === "ArrowDown" ? 1 : -1);
 });
 let touchStartX = null;
 let touchStartY = null;
@@ -152,6 +159,7 @@ window.addEventListener(
       previewOpen ||
       nav.contains(e.target) ||
       monthNav.contains(e.target) ||
+      aboutNav.contains(e.target) ||
       previewDock.contains(e.target) ||
       e.touches.length !== 1
     ) {
@@ -167,7 +175,9 @@ window.addEventListener(
 window.addEventListener(
   "touchmove",
   (e) => {
-    if (previewOpen || monthNav.contains(e.target) || previewDock.contains(e.target)) return;
+    if (previewOpen || monthNav.contains(e.target) || aboutNav.contains(e.target) || previewDock.contains(e.target)) return;
+    // The About tab is the one long, natively scrolling panel.
+    if (!aboutView.hidden && aboutView.contains(e.target)) return;
     e.preventDefault();
   },
   { passive: false },
@@ -187,8 +197,10 @@ window.addEventListener(
       switchPill(dx > 0 ? 1 : -1);
     } else if (dy > 40) {
       goToMonth("down");
+      switchAboutGroup(1);
     } else if (dy < -40) {
       goToMonth("up");
+      switchAboutGroup(-1);
     }
   },
   { passive: true },

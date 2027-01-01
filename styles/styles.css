@@ -163,6 +163,7 @@ body::-webkit-scrollbar {
 /* --- main content --- */
 main {
     flex: 1;
+    min-height: 0;
     width: 100%;
     display: flex;
     align-items: center;
@@ -333,7 +334,8 @@ h1 {
         font-size: 19px;
         line-height: 30px;
     }
-    h1 {
+    h1,
+    .about-cv h2 {
         font-size: 32px;
         line-height: 40px;
     }
@@ -453,6 +455,147 @@ h1 {
     font-size: 17px;
     line-height: 26px;
     color: var(--muted);
+}
+
+/* --- About tab (CV write-ups) ---
+   The one long panel: body is overflow:hidden (month paging owns the
+   wheel/touch on Writing), so About scrolls inside itself. main must
+   allow it to shrink (min-height: 0, set on main above) for the panel
+   to get a height. Typography mirrors the writing list. */
+.about-cv {
+    max-width: 680px;
+    width: 100%;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 56px 0 96px;
+    outline: none;
+}
+.about-cv::-webkit-scrollbar {
+    display: none;
+}
+.about-cv .cv-group {
+    /* margin-top:auto centres a short page (Education, Certifications)
+       like Writing's centred month, and collapses to 0 when the page
+       is taller than the panel (Experience) and scrolls. */
+    margin-top: auto;
+    margin-bottom: 56px;
+}
+.about-cv .cv-group:last-child {
+    margin-bottom: 0;
+}
+/* Group headings match Writing's month <h1> (36/42, 700). */
+.about-cv h2 {
+    margin: 0 0 28px;
+    font-size: 36px;
+    line-height: 42px;
+    font-weight: 700;
+    color: var(--heading);
+}
+.about-cv .cv-role {
+    margin-bottom: 36px;
+}
+.about-cv .cv-role:last-child {
+    margin-bottom: 0;
+}
+.about-cv h3 {
+    margin: 0;
+    font-size: 21px;
+    line-height: 30px;
+    font-weight: 400;
+    color: var(--heading);
+}
+.about-cv .cv-meta {
+    margin: 6px 0 10px;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+}
+.about-cv p {
+    margin: 0 0 12px;
+    font-size: 17px;
+    line-height: 26px;
+    color: var(--muted);
+}
+.about-cv .cv-role > p:last-child {
+    margin-bottom: 0;
+}
+@media screen and (max-width: 480px) {
+    .about-cv {
+        padding: 32px 0 64px;
+    }
+    .about-cv h3 {
+        font-size: 18px;
+        line-height: 26px;
+    }
+    .about-cv p {
+        font-size: 15px;
+        line-height: 22px;
+    }
+}
+
+/* --- About role index: numbered jump table built at runtime
+   (buildAboutIndexes) under the heading of each multi-role page.
+   The role dates live here now, so .has-index hides the per-role
+   .cv-meta lines under the titles; single-role pages (no index)
+   keep theirs. --- */
+.cv-index {
+    margin: 0 0 40px;
+}
+.cv-index ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+}
+.cv-index li {
+    border-bottom: 1px solid var(--border);
+}
+.cv-index a {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    padding: 10px 2px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 15px;
+}
+.cv-index a:hover {
+    color: var(--heading);
+}
+.cv-index .cv-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-width: 30px;
+}
+.cv-index .cv-title {
+    flex: 1;
+}
+.cv-index .cv-date {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.cv-group.has-index .cv-role .cv-meta {
+    display: none;
+}
+
+/* About page slides reuse the month-list keyframes. */
+.cv-group.cv-out-up {
+    animation: slide-out-to-top 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.cv-group.cv-out-down {
+    animation: slide-out-to-bottom 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.cv-group.cv-in-up {
+    animation: slide-in-from-bottom 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cv-group.cv-in-down {
+    animation: slide-in-from-top 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* --- post preview overlay (Arc-style peek) --- */
@@ -944,7 +1087,8 @@ h1 {
 }
 
 @media screen and (max-width: 880px) {
-    #writing-view {
+    #writing-view,
+    #about-view {
         padding-bottom: calc(128px + env(safe-area-inset-bottom));
     }
     .month-nav {
@@ -1063,10 +1207,9 @@ h1 {
     opacity: 1;
     transform: translateY(0) scale(1);
 }
-/* About tab only: hidden while the Writing tab is showing (the pill
-   nav toggles [hidden] on the two tabpanels). No-JS keeps About visible
-   with Writing stacked below, where #writing-view keeps its [hidden]
-   attribute, so the link stays put there. */
+/* Home and About tabs: hidden only while Writing is showing (the pill
+   nav toggles [hidden] on the tabpanels). No-JS keeps the link visible
+   (Writing keeps its [hidden] attribute even when stacked visible). */
 body:has(#writing-view:not([hidden])) .agent-copy-wrap {
     display: none;
 }

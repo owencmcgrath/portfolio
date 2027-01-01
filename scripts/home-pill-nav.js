@@ -48,16 +48,20 @@ function syncPillTabs(item) {
 
 function showView(item) {
   syncPillTabs(item);
-  const target = item === "writing" ? writingView : aboutView;
-  const other = item === "writing" ? aboutView : writingView;
+  // Three tabpanels (Home · About · Writing): show the chosen one and
+  // hide the rest. Unknown items fall back to Home.
+  const views = { home: homeView, about: aboutView, writing: writingView };
+  const target = views[item] || homeView;
 
   // Hiding Writing cancels its animation without firing animationend.
   if (transitioning) resetMonthTransition();
-  other.hidden = true;
-  target.hidden = false;
+  // Same for an in-flight About page slide.
+  resetAboutPaging();
+  for (const view of Object.values(views)) view.hidden = view !== target;
 
   if (item === "writing") {
     monthNav.hidden = false;
+    aboutNav.hidden = true;
     if (months.length) {
       renderMonth();
     } else {
@@ -65,6 +69,8 @@ function showView(item) {
     }
   } else {
     monthNav.hidden = true;
+    aboutNav.hidden = item !== "about";
+    if (item === "about") target.scrollTop = 0;
     target.classList.remove("view-fade");
     void target.offsetWidth;
     target.classList.add("view-fade");

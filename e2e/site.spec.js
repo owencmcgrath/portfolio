@@ -173,10 +173,12 @@ test("Copy for Agents copies the llms.txt prompt and shows a toast", async ({
   await expect(page.locator("#agent-copy-toast")).toHaveText("Copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("/llms-full.txt");
-  // About tab only: hidden on Writing, back on About.
+  // Home and About tabs: hidden on Writing only, back on Home.
+  await page.click('#pill-nav a[data-item="about"]');
+  await expect(button).toBeVisible();
   await page.click('#pill-nav a[data-item="writing"]');
   await expect(button).toBeHidden();
-  await page.click('#pill-nav a[data-item="about"]');
+  await page.click('#pill-nav a[data-item="home"]');
   await expect(button).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -192,4 +194,82 @@ test("both page types link llms.txt via rel=describedby", async ({ page }) => {
   const full = await page.request.get("/llms-full.txt");
   expect(full.status()).toBe(200);
   expect(await full.text()).toContain("## Résumé");
+});
+
+test("About tab shows paged place sections behind the rail", async ({
+  page,
+}) => {
+  const errors = trackPageErrors(page);
+  await page.goto("/");
+  await expect(page.locator("#pill-nav a[role=tab]")).toHaveText(["Home", "About", "Writing"]);
+  await page.click('#pill-nav a[data-item="about"]');
+  const about = page.locator("#about-view");
+  await expect(about).toBeVisible();
+  await expect(page.locator("#home-view")).toBeHidden();
+  await expect(page.locator("#month-nav")).toBeHidden();
+  await expect(page.locator("#about-nav")).toBeVisible();
+  // Paged like Writing: FNBO first, the other groups hidden.
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Technical Program Manager" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(1)).toBeHidden();
+  await expect(about.locator(".cv-group").nth(4)).toBeHidden();
+  // Role index: numbered rows carry the dates; body date lines hidden.
+  const rows = about.locator(".cv-group:not([hidden]) .cv-index li");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText("01.");
+  await expect(rows.nth(0)).toContainText("Technical Program Manager");
+  await expect(rows.nth(0)).toContainText("June 2026 – Present");
+  await expect(about.locator(".cv-group:not([hidden]) .cv-role .cv-meta").first()).toBeHidden();
+  // Wheel mid-page scrolls content; at the bottom edge it pages.
+  await about.evaluate((el) => {
+    el.scrollTop = 300;
+  });
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 150);
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
+  await about.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.mouse.wheel(0, 150);
+  await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
+  // ArrowUp pages back once focus is off the pill tabs (Writing parity),
+  // after the slide/paging lock (700ms, like the month scroll lock) clears.
+  await page.waitForTimeout(700);
+  await page.evaluate(() => globalThis.document.activeElement?.blur());
+  await page.keyboard.press("ArrowUp");
+  await expect(about.getByRole("heading", { name: "First National Bank of Omaha" })).toBeVisible();
+  // Rail switches pages and moves aria-current.
+  await page.click('#about-nav button[data-about-group="1"]');
+  await expect(about.getByRole("heading", { name: "Creighton University" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Web Developer, Creighton iJay" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(0)).toBeHidden();
+  await expect(page.locator('#about-nav button[data-about-group="1"]')).toHaveAttribute("aria-current", "true");
+  await page.click('#about-nav button[data-about-group="2"]');
+  await expect(about.getByRole("heading", { name: "Pattern" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Business Analyst Intern" })).toBeVisible();
+  // Single-role page: no index, so the date line stays in the body.
+  await expect(about.locator(".cv-group:not([hidden]) .cv-index")).toHaveCount(0);
+  await expect(about.locator(".cv-group:not([hidden]) .cv-role .cv-meta")).toBeVisible();
+  await page.click('#about-nav button[data-about-group="3"]');
+  await expect(about.getByRole("heading", { name: "Millard North High School" })).toBeVisible();
+  await page.click('#about-nav button[data-about-group="4"]');
+  await expect(about.getByRole("heading", { name: "Skills" })).toBeVisible();
+  await expect(about.locator(".cv-group").nth(4)).toContainText("Snowflake");
+  await expect(page.locator("#tab-about")).toHaveAttribute("aria-selected", "true");
+  // Keyboard: ArrowRight from About activates Writing (rails swap).
+  await page.focus("#tab-about");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#writing-view")).toBeVisible();
+  await expect(about).toBeHidden();
+  await expect(page.locator("#about-nav")).toBeHidden();
+  await expect(page.locator("#month-nav")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("llms-full.txt carries the About write-ups", async ({ page }) => {
+  const res = await page.request.get("/llms-full.txt");
+  const text = await res.text();
+  expect(text).toContain("## Experience, in Owen's words");
+  expect(text).toContain("BluePrism");
+  expect(text).toContain("June 2026 – Present");
 });

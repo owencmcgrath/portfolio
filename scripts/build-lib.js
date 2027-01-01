@@ -342,6 +342,13 @@ function decodeHtmlEntities(text) {
 // back-reference arrows are dropped; .book-isbn widgets become "ISBN: …".
 // Regex-based on purpose: fragments are self-authored and simple, and the
 // build has no HTML parser dependency.
+// The About tab's write-ups live in index.html between these markers
+// (single source for the page and llms-full.txt).
+function extractAboutHtml(indexHtml) {
+  const m = String(indexHtml).match(/<!--\s*ABOUT:START[\s\S]*?-->([\s\S]*?)<!--\s*ABOUT:END\s*-->/);
+  return m ? m[1] : "";
+}
+
 function fragmentToMarkdown(html) {
   let s = String(html)
     .replace(/^\s*<!--[\s\S]*?-->\s*/, "")
@@ -407,9 +414,10 @@ function fragmentToMarkdown(html) {
 
 // /llms-full.txt (#50 follow-up, llmstxt.org convention): everything an
 // agent needs in ONE fetch — bio, links, the résumé as text (from
-// content/resume.md, kept in sync with the PDF by build.js), then every
+// content/resume.md, kept in sync with the PDF by build.js), the About
+// tab's role write-ups when given (aboutHtml), then every
 // non-draft post in full, newest first (same order as llms.txt).
-function buildLlmsFullTxt(manifest, config, { readFragment, resumeMarkdown }) {
+function buildLlmsFullTxt(manifest, config, { readFragment, resumeMarkdown, aboutHtml = "" }) {
   const oneLine = (t) => String(t).replace(/\s+/g, " ").trim();
   const domain = config.domain;
   const posts = publishedPostsNewestFirst(manifest);
@@ -429,6 +437,13 @@ function buildLlmsFullTxt(manifest, config, { readFragment, resumeMarkdown }) {
       "- LinkedIn: https://www.linkedin.com/in/owencmcgrath",
       "- Goodreads: https://www.goodreads.com/owencmcgrath",
     ].join("\n"),
+    ...(aboutHtml
+      ? [
+          "## Experience, in Owen's words",
+          "From the About tab of the site: a short write-up of each role.",
+          fragmentToMarkdown(aboutHtml).replace(/^(#{1,4}) /gm, "#$1 "),
+        ]
+      : []),
     "## Résumé",
     resume.replace(/^(#{1,5}) /gm, "#$1 "),
     "## Writing",
@@ -462,5 +477,6 @@ module.exports = {
   buildLlmsTxt,
   buildLlmsFullTxt,
   fragmentToMarkdown,
+  extractAboutHtml,
   publishedPostsNewestFirst,
 };
