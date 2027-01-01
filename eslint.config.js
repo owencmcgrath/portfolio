@@ -296,4 +296,16 @@ module.exports = [
     files: ["scripts/narration.js"],
     ...browserScript,
   },
+  {
+    // SITE_CONFIG is read behind a typeof guard (site-config.js loads first).
+    files: ["scripts/agent-copy.js"],
+    languageOptions: {
+      ...browserScript.languageOptions,
+      globals: {
+        ...browserScript.languageOptions.globals,
+        SITE_CONFIG: "readonly",
+      },
+    },
+    rules: { ...browserScript.rules },
+  },
 ];

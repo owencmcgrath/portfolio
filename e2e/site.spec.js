@@ -159,3 +159,29 @@ test("standalone post: footnotes, narration toggle, and back-link", async ({
   );
   expect(errors).toEqual([]);
 });
+
+test("Copy for Agents copies the llms.txt prompt and shows a toast", async ({
+  page,
+  context,
+}) => {
+  const errors = trackPageErrors(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Copy for Agents" });
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.locator("#agent-copy-toast")).toHaveText("Copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("/llms.txt");
+  expect(errors).toEqual([]);
+});
+
+test("both page types link llms.txt via rel=describedby", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="describedby"]')).toHaveAttribute("href", "/llms.txt");
+  await page.goto("/writings/2026-12/what-i-read-in-2026.html");
+  await expect(page.locator('link[rel="describedby"]')).toHaveAttribute("href", "/llms.txt");
+  const res = await page.request.get("/llms.txt");
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain("What I Read in 2026");
+});

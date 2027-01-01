@@ -256,6 +256,26 @@ async function main() {
       }
     }
 
+    // llms.txt (#50): plain-text agent index must list every published
+    // post by absolute URL and no drafts.
+    checkCount++;
+    const llmsRes = await fetchText(base, "/llms.txt");
+    if (llmsRes.status !== 200) {
+      fail(`GET /llms.txt -> ${llmsRes.status}`);
+    } else {
+      for (const p of publishedPosts) {
+        const url = `${DOMAIN}/writings/${p.folder}/${p.file}`;
+        if (!llmsRes.text.includes(`(${url})`)) fail(`llms.txt is missing ${url}`);
+      }
+      for (const month of writingsManifest) {
+        for (const post of month.posts) {
+          if (post.draft && llmsRes.text.includes(`/${month.folder}/${post.file}`)) {
+            fail(`llms.txt lists draft ${month.folder}/${post.file}`);
+          }
+        }
+      }
+    }
+
     const pagePaths = [
       "/",
       ...publishedPosts.map((p) => `/writings/${p.folder}/${p.file}`),

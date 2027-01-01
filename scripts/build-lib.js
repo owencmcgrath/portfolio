@@ -250,6 +250,65 @@ ${urls}
 `;
 }
 
+// /llms.txt (#50, https://llmstxt.org/): a plain-text index an AI agent
+// can read instead of scraping the JS-driven UI. Bio + links from
+// site-config, then every non-draft post (newest first, same order as
+// buildWritingListHtml) with title, ISO date, excerpt and absolute URL.
+// Index only — no Markdown copies of posts (decision gate 2 on #50).
+// Plain text, so no HTML escaping; newlines in fields are collapsed so a
+// stray one can't break the list structure.
+function buildLlmsTxt(manifest, config) {
+  const oneLine = (s) => String(s).replace(/\s+/g, " ").trim();
+  const domain = config.domain;
+  const parseDate = (d) => {
+    const [mm, dd, yyyy] = d.split("-").map(Number);
+    return new Date(Date.UTC(yyyy, mm - 1, dd));
+  };
+  const posts = [];
+  for (const { folder, posts: entries } of manifest) {
+    for (const post of entries) {
+      if (post.draft) continue;
+      posts.push({ folder, ...post });
+    }
+  }
+  // Newest first across the whole site (folder, then the month's own
+  // pinned/order/date rule), mirroring the home page's reading order.
+  const monthOrder = (a, b) => b.folder.localeCompare(a.folder);
+  posts.sort((a, b) => {
+    const m = monthOrder(a, b);
+    if (m !== 0) return m;
+    if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+    if (a.order != null && b.order != null) return a.order - b.order;
+    if (a.order != null) return -1;
+    if (b.order != null) return 1;
+    return parseDate(b.date) - parseDate(a.date);
+  });
+
+  const lines = [
+    "# Owen McGrath",
+    "",
+    `> ${oneLine(config.jobTitle)} at First National Bank of Omaha. ${oneLine(config.bioDescription)}`,
+    "",
+    "This file is a plain-text index of owencmcgrath.com for AI agents and LLMs. Each post link below is a full HTML page with the complete article text.",
+    "",
+    "## About",
+    "",
+    `- [Home](${domain}/): About page and list of writing`,
+    `- [Résumé (PDF)](${domain}/owen-mcgrath-resume.pdf): Work history and skills`,
+    "- [LinkedIn](https://www.linkedin.com/in/owencmcgrath)",
+    "- [Goodreads](https://www.goodreads.com/owencmcgrath): What Owen reads",
+    "",
+    "## Writing",
+    "",
+    ...posts.map(
+      (p) =>
+        `- [${oneLine(p.title)}](${domain}/writings/${p.folder}/${p.file}) (${postDateToIso(p.date)}): ${oneLine(p.excerpt)}`,
+    ),
+    "",
+  ];
+  return lines.join("\n");
+}
+
 module.exports = {
   escapeAttr,
   escapeText,
@@ -261,4 +320,5 @@ module.exports = {
   findOgImage,
   validateManifest,
   buildSitemap,
+  buildLlmsTxt,
 };
