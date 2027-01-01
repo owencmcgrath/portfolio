@@ -1009,9 +1009,9 @@ h1 {
     }
 }
 
-/* --- "Copy for Agents" (#50): muted underlined link, bottom right ---
+/* --- "Copy for Agents" (#50): muted text link, bottom right ---
    A <button> styled as a text link (it copies, it doesn't navigate).
-   Pulses gently for its first ten seconds (5 x 2s) so visitors notice
+   Pulses gently for its first five seconds (5 x 1s) so visitors notice
    it once, then rests; reduced-motion collapses the animation via the
    global rule below. Sits under the preview overlay (z 10) and beside
    the bottom-left dock (z 9). */
@@ -1033,11 +1033,9 @@ h1 {
     font-size: 13px;
     line-height: 1;
     color: var(--muted);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+    text-decoration: none;
     cursor: pointer;
-    animation: agent-copy-pulse 2s ease-in-out 5;
+    animation: agent-copy-pulse 1s ease-in-out 5;
     transition: color 0.2s ease;
 }
 .agent-copy:hover,

@@ -1,7 +1,7 @@
 // scripts/agent-copy.js — the home page's "Copy for Agents" link (#50).
 // Copies a short prompt that points an AI agent at /llms.txt (the
 // build-time plain-text index of the site), then shows a brief "Copied"
-// toast. The gentle pulse for the first ten seconds is pure CSS
+// toast. The gentle pulse for the first five seconds is pure CSS
 // (.agent-copy animation in styles.css), so this file only handles the
 // click. Classic script, no globals exported; SITE_CONFIG is optional
 // (typeof-guarded) so the canonical domain is used when it loaded, else
