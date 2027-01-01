@@ -220,7 +220,7 @@ test("About tab shows paged place sections behind the rail", async ({
   await expect(about.locator(".cv-group").nth(0)).toBeHidden();
   await expect(page.locator('#about-nav button[data-about-group="1"]')).toHaveAttribute("aria-current", "true");
   await page.click('#about-nav button[data-about-group="2"]');
-  await expect(about.getByRole("heading", { name: "Pattern." })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Pattern" })).toBeVisible();
   await expect(about.getByRole("heading", { name: "Business Analyst Intern" })).toBeVisible();
   await page.click('#about-nav button[data-about-group="3"]');
   await expect(about.getByRole("heading", { name: "Millard North High School" })).toBeVisible();
