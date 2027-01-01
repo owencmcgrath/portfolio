@@ -172,7 +172,7 @@ test("Copy for Agents copies the llms.txt prompt and shows a toast", async ({
   await button.click();
   await expect(page.locator("#agent-copy-toast")).toHaveText("Copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("/llms.txt");
+  expect(copied).toContain("/llms-full.txt");
   // About tab only: hidden on Writing, back on About.
   await page.click('#pill-nav a[data-item="writing"]');
   await expect(button).toBeHidden();
@@ -189,4 +189,7 @@ test("both page types link llms.txt via rel=describedby", async ({ page }) => {
   const res = await page.request.get("/llms.txt");
   expect(res.status()).toBe(200);
   expect(await res.text()).toContain("What I Read in 2026");
+  const full = await page.request.get("/llms-full.txt");
+  expect(full.status()).toBe(200);
+  expect(await full.text()).toContain("## Résumé");
 });

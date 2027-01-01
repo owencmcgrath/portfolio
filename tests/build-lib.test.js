@@ -17,6 +17,8 @@ const {
   validateManifest,
   buildSitemap,
   buildLlmsTxt,
+  buildLlmsFullTxt,
+  fragmentToMarkdown,
 } = require("../scripts/build-lib.js");
 const { sortEntries } = require("../scripts/writing-helpers.js");
 
@@ -191,4 +193,48 @@ test("buildLlmsTxt lists non-draft posts newest-first with absolute URLs", () =>
   const newIdx = txt.indexOf("- [New](https://example.com/writings/2026-12/b.html) (2026-12-05): new one");
   const oldIdx = txt.indexOf("- [Old](https://example.com/writings/2026-07/a.html) (2026-07-01): old one");
   assert.ok(newIdx > 0 && oldIdx > newIdx);
+});
+
+test("fragmentToMarkdown converts fragment markup and drops scripts/styles", () => {
+  const html = `<!-- note -->
+<p>Hello <em>there</em> &amp; <a href="https://x.com" target="_blank">X
+  site</a><sup><a href="#fn1" id="fnref1">1</a></sup>.</p>
+<h2 class="book-heading">1. A Book</h2>
+<div class="book-isbn"><span><code>9780374275631</code></span><button>copy</button></div>
+<ul><li>one</li><li>two</li></ul>
+<style>.a{}</style><script>alert(1)</script>
+<ol class="footnotes"><li id="fn1"><a href="https://src.com">Source — title</a>
+<a href="#fnref1" aria-label="Back"></a></li></ol>`;
+  const md = fragmentToMarkdown(html);
+  assert.ok(md.startsWith("Hello *there* & [X site](https://x.com)[^1]."));
+  assert.ok(md.includes("## 1. A Book"));
+  assert.ok(md.includes("ISBN: 9780374275631"));
+  assert.ok(md.includes("- one\n- two"));
+  assert.ok(md.includes("## Notes\n\n[^1]: [Source — title](https://src.com)"));
+  assert.ok(!/alert|\.a\{|note|<|copy/.test(md));
+});
+
+test("buildLlmsFullTxt includes résumé text and every non-draft post in full", () => {
+  const manifest = [
+    {
+      folder: "2026-12",
+      posts: [
+        { file: "b.html", title: "New", date: "12-05-2026", excerpt: "ex" },
+        { file: "d.html", title: "Draft", date: "12-09-2026", excerpt: "x", draft: true },
+      ],
+    },
+  ];
+  const txt = buildLlmsFullTxt(
+    manifest,
+    { domain: "https://example.com", jobTitle: "TPM", bioDescription: "Bio." },
+    {
+      readFragment: (folder, file) => `<p>Body of ${folder}/${file}</p><h2>Part</h2>`,
+      resumeMarkdown: "<!-- source-sha256: x -->\n# Résumé: Owen\n\n## Education\n\nCreighton",
+    },
+  );
+  assert.ok(txt.includes("## Résumé\n\n### Education\n\nCreighton"));
+  assert.ok(txt.includes("### New\n\nPublished 2026-12-05 · https://example.com/writings/2026-12/b.html"));
+  assert.ok(txt.includes("Body of 2026-12/b.html"));
+  assert.ok(txt.includes("#### Part"));
+  assert.ok(!txt.includes("Draft") && !txt.includes("source-sha256"));
 });

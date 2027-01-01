@@ -276,6 +276,25 @@ async function main() {
       }
     }
 
+    // llms-full.txt: one-fetch full text — every published post's title
+    // and URL, the résumé section, and no drafts.
+    checkCount++;
+    const fullRes = await fetchText(base, "/llms-full.txt");
+    if (fullRes.status !== 200) {
+      fail(`GET /llms-full.txt -> ${fullRes.status}`);
+    } else {
+      if (!fullRes.text.includes("## Résumé")) fail("llms-full.txt is missing the Résumé section");
+      for (const month of writingsManifest) {
+        for (const post of month.posts) {
+          const url = `${DOMAIN}/writings/${month.folder}/${post.file}`;
+          const has = fullRes.text.includes(`### ${post.title}`) && fullRes.text.includes(url);
+          if (!post.draft && !has) fail(`llms-full.txt is missing ${url}`);
+          if (post.draft && fullRes.text.includes(url)) fail(`llms-full.txt lists draft ${url}`);
+        }
+      }
+      if (/<(p|div|script|style|sup)\b/i.test(fullRes.text)) fail("llms-full.txt contains raw HTML tags");
+    }
+
     const pagePaths = [
       "/",
       ...publishedPosts.map((p) => `/writings/${p.folder}/${p.file}`),

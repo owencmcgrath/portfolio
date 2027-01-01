@@ -1,6 +1,6 @@
 // scripts/agent-copy.js — the home page's "Copy for Agents" link (#50).
-// Copies a short prompt that points an AI agent at /llms.txt (the
-// build-time plain-text index of the site), then shows a brief "Copied"
+// Copies a short prompt that points an AI agent at /llms-full.txt (the
+// build-time full text of the site), then shows a brief "Copied"
 // toast. The gentle pulse for the first five seconds is pure CSS
 // (.agent-copy animation in styles.css), so this file only handles the
 // click. Classic script, no globals exported; SITE_CONFIG is optional
@@ -15,9 +15,12 @@
     typeof SITE_CONFIG !== "undefined" && SITE_CONFIG.domain
       ? SITE_CONFIG.domain
       : location.origin;
+  // Points at llms-full.txt, not llms.txt: some agents (ChatGPT) won't
+  // open links found inside a fetched file, so the one URL they are
+  // given must already hold everything.
   const prompt =
-    `Read ${domain}/llms.txt to learn about Owen McGrath. ` +
-    "It is a plain-text index of his site: who he is, his résumé, and every article he has written, with links to the full text.";
+    `Read ${domain}/llms-full.txt to learn about Owen McGrath. ` +
+    "That one plain-text file has his whole site: his background, his résumé, and the full text of every article he has written.";
 
   // execCommand fallback for browsers/contexts without the async
   // Clipboard API (older Safari, non-secure local previews).
