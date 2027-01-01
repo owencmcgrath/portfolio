@@ -1,9 +1,7 @@
 // scripts/agent-copy.js — the home page's "Copy for Agents" link (#50).
 // Copies a short prompt that points an AI agent at /llms-full.txt (the
 // build-time full text of the site), then shows a brief "Copied"
-// toast. The gentle pulse for the first five seconds is pure CSS
-// (.agent-copy animation in styles.css), so this file only handles the
-// click. Classic script, no globals exported; SITE_CONFIG is optional
+// toast. Classic script, no globals exported; SITE_CONFIG is optional
 // (typeof-guarded) so the canonical domain is used when it loaded, else
 // the current origin (local preview).
 (function () {
@@ -66,8 +64,6 @@
   }
 
   button.addEventListener("click", async () => {
-    // Stop the intro pulse once someone has found it.
-    button.classList.add("is-settled");
     const ok = await copy(prompt);
     showToast(ok ? "Copied" : "Couldn't copy");
   });

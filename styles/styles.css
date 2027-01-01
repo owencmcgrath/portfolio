@@ -1011,10 +1011,8 @@ h1 {
 
 /* --- "Copy for Agents" (#50): muted text link, bottom right ---
    A <button> styled as a text link (it copies, it doesn't navigate).
-   Pulses gently for its first five seconds (5 x 1s) so visitors notice
-   it once, then rests; reduced-motion collapses the animation via the
-   global rule below. Sits under the preview overlay (z 10) and beside
-   the bottom-left dock (z 9). */
+   Static at rest — no intro pulse/animation. Sits under the preview
+   overlay (z 10) and beside the bottom-left dock (z 9). */
 .agent-copy-wrap {
     position: fixed;
     right: 24px;
@@ -1035,24 +1033,11 @@ h1 {
     color: var(--muted);
     text-decoration: none;
     cursor: pointer;
-    animation: agent-copy-pulse 1s ease-in-out 5;
     transition: color 0.2s ease;
 }
 .agent-copy:hover,
 .agent-copy:focus-visible {
     color: var(--heading);
-}
-.agent-copy.is-settled {
-    animation: none;
-}
-@keyframes agent-copy-pulse {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.4;
-    }
 }
 .agent-copy-toast {
     margin-bottom: 8px;
