@@ -1080,12 +1080,12 @@ h1 {
     opacity: 1;
     transform: translateY(0) scale(1);
 }
-/* Mobile Writing tab: the month rail spans the bottom edge, so lift
-   the link above it instead of overlapping the month labels. */
-@media screen and (max-width: 880px) {
-    body:has(#month-nav:not([hidden])) .agent-copy-wrap {
-        bottom: calc(env(safe-area-inset-bottom) + 136px);
-    }
+/* About tab only: hidden while the Writing tab is showing (the pill
+   nav toggles [hidden] on the two tabpanels). No-JS keeps About visible
+   with Writing stacked below, where #writing-view keeps its [hidden]
+   attribute, so the link stays put there. */
+body:has(#writing-view:not([hidden])) .agent-copy-wrap {
+    display: none;
 }
 
 /* --- respect reduced-motion preference --- */
