@@ -37,6 +37,7 @@ const {
   validateManifest,
   buildSitemap,
   buildLlmsTxt,
+  buildLlmsFullTxt,
 } = require("./scripts/build-lib.js");
 
 const manifestErrors = validateManifest(writingsManifest, ROOT);
@@ -106,8 +107,9 @@ if (production) {
         if (path.basename(src).startsWith(".")) return false;
         if (responsiveMasters.has(path.resolve(src))) return false;
         // Published HTML fragments are copied below for the preview overlay.
-        const isFragment =
-          src.startsWith(contentDir) && path.extname(src).toLowerCase() === ".html";
+        // content/*.md (résumé text for llms-full.txt) is a build input too.
+        const ext = path.extname(src).toLowerCase();
+        const isFragment = src.startsWith(contentDir) && (ext === ".html" || ext === ".md");
         return !isFragment;
       },
     });
@@ -258,6 +260,31 @@ console.log(`Wrote sitemap.xml (${sitemapEntries.length} entries)`);
 // "Copy for Agents" link. Generated like sitemap.xml (gitignored in-tree).
 fs.writeFileSync(path.join(OUTPUT, "llms.txt"), buildLlmsTxt(writingsManifest, SITE_CONFIG));
 console.log("Wrote llms.txt");
+
+// /llms-full.txt (#50 follow-up): the whole site in one file (about,
+// résumé text, every article in full) so an agent needs a single fetch.
+// content/resume.md mirrors the PDF; its source-sha256 must match or the
+// build fails, so the text can never silently drift from the PDF.
+{
+  const resumeMd = fs.readFileSync(path.join(ROOT, "content", "resume.md"), "utf8");
+  const pdfHash = crypto
+    .createHash("sha256")
+    .update(fs.readFileSync(path.join(ROOT, "owen-mcgrath-resume.pdf")))
+    .digest("hex");
+  const recorded = resumeMd.match(/source-sha256:\s*([0-9a-f]{64})/)?.[1];
+  if (recorded !== pdfHash) {
+    console.error(
+      `content/resume.md is out of date with owen-mcgrath-resume.pdf (recorded ${recorded || "none"}, PDF ${pdfHash}). Update its text to match the PDF and set source-sha256 to the PDF's hash.`,
+    );
+    process.exit(1);
+  }
+  const full = buildLlmsFullTxt(writingsManifest, SITE_CONFIG, {
+    readFragment: (folder, file) => fs.readFileSync(path.join(ROOT, "content", folder, file), "utf8"),
+    resumeMarkdown: resumeMd,
+  });
+  fs.writeFileSync(path.join(OUTPUT, "llms-full.txt"), full);
+  console.log(`Wrote llms-full.txt (${full.length} chars)`);
+}
 
 if (production) {
 // Fingerprint + minify first-party CSS/JS (#16, production only):
